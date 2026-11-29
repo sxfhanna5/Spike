@@ -153,10 +153,38 @@ export function MapScreen() {
     else el.scrollTop = top
   }
 
+  const scrollRaf = useRef(0)
+  // Parallax: layers drift at most ±6 px (12 px in total) over the whole scroll.
+  const onScroll = () => {
+    if (scrollRaf.current) return
+    scrollRaf.current = requestAnimationFrame(() => {
+      scrollRaf.current = 0
+      const el = scroller.current
+      if (!el || !layers.current) return
+      const totalH = TOTAL_MAP_H * scale
+      const t = el.scrollTop / Math.max(1, totalH - el.clientHeight)
+      layers.current.style.setProperty('--py', `${(t - 0.5) * 12}px`)
+    })
+  }
+
   useLayoutEffect(() => {
     scrollToArc(slotArcs[anim ? safeSlotIndex(anim.from) : activeSlot] ?? 0, false)
+    onScroll()
+    return () => {
+      if (scrollRaf.current) cancelAnimationFrame(scrollRaf.current)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scale, active])
+  }, [scale])
+
+  useEffect(() => {
+    // Settle scroll in mobile browsers after viewport/font metrics resolve
+    const timer = window.setTimeout(() => {
+      scrollToArc(slotArcs[anim ? safeSlotIndex(anim.from) : activeSlot] ?? 0, false)
+      onScroll()
+    }, 60)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
 
   // After a reto: Spike hops from casilla to casilla (also over a module casilla) and the path fills with the module colour.
   useEffect(() => {
@@ -230,22 +258,28 @@ export function MapScreen() {
     <Screen bg="#45C1FF" className="animate-none">
       <div
         ref={scroller}
+        onScroll={onScroll}
         className="no-scrollbar absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y"
+        style={{ WebkitOverflowScrolling: 'touch' } as CSSProperties}
         aria-label="Mapa de niveles"
       >
         <div style={{ width: '100%', height: TOTAL_MAP_H * scale, position: 'relative', overflow: 'hidden', background: 'linear-gradient(to bottom, #45C1FF 0%, #45C1FF 80%, #FFFFFF 92%, #FFFFFF 100%)' }}>
           <div
+            ref={layers}
             className="relative origin-top-left bg-[#45C1FF]"
             style={{
               width: 390,
               height: TOTAL_MAP_H,
-              transform: Math.abs(scale - 1) < 0.001 ? undefined : `scale(${scale})`,
-            }}
+              transform: `scale(${scale})`,
+              contain: 'layout paint',
+              willChange: 'transform',
+              '--py': '0px',
+            } as CSSProperties}
           >
             <MapArt />
-            {/* top of the map: Spike in his current stage, neutral */}
+            {/* top of the map: Spike in his current stage, neutral, breathing */}
             <div className="pointer-events-none absolute z-[5]" style={{ left: 195 - 88, top: 132 }}>
-              <Spike stage={stage} mood="calm" size={176} animate={false} />
+              <Spike stage={stage} mood="calm" size={176} />
             </div>
             {/* path filled with the module colours */}
             <svg className="pointer-events-none absolute top-0 left-0" width={390} height={MAP_H} viewBox={`0 0 ${FRAME_W} ${FRAME_H}`} aria-hidden>
@@ -254,8 +288,7 @@ export function MapScreen() {
                 const a = slotArcs[slotOfModule(id)]
                 const b = slotArcs[slotOfReto(mod.last)]
                 const len = Math.max(0, Math.min(fillArc - a, b - a))
-                if (len <= 0) return null
-                return <path key={id} d={PATH_D} fill="none" stroke={mod.color} strokeWidth={86} strokeLinecap="round" strokeDasharray={`${len} ${geo.total}`} strokeDashoffset={-a} />
+                return <path key={id} d={PATH_D} fill="none" stroke={mod.color} strokeWidth={86} strokeLinecap="round" strokeDasharray={`${len} ${geo.total}`} strokeDashoffset={-a} style={{ transition: 'stroke-dasharray 600ms ease-out' }} />
               })}
             </svg>
 
@@ -263,7 +296,7 @@ export function MapScreen() {
               const q = pts[i]
               if (slot.kind === 'module') {
                 return (
-                  <div key={`m${slot.id}`} className="absolute z-10" style={{ left: q.x - CX, top: q.y - CY }}>
+                  <div key={`m${slot.id}`} className="tile-in absolute z-10" style={{ left: q.x - CX, top: q.y - CY, animationDelay: `${i * 7}ms` }}>
                     <ModuleTile id={slot.id} state={moduleState(slot.id, s.done)} onTap={openModule} />
                   </div>
                 )
@@ -271,7 +304,7 @@ export function MapScreen() {
               const n = slot.n
               const st: TileState = n <= s.done ? 'done' : n === active ? 'active' : 'locked'
               return (
-                <div key={n} className="absolute z-10" style={{ left: q.x - CX, top: q.y - CY }}>
+                <div key={n} className="tile-in absolute z-10" style={{ left: q.x - CX, top: q.y - CY, animationDelay: `${i * 7}ms` }}>
                   <Tile n={n} state={st} m={moduleOf(n)} shaking={shake === n} onTap={tap} />
                 </div>
               )
@@ -283,7 +316,7 @@ export function MapScreen() {
                 type="button"
                 onClick={() => setToast({ key: Date.now(), text: 'Próximamente: nuevos niveles', icon: 'lock' })}
                 aria-label="Próximamente: nuevos niveles"
-                className="flex w-full items-center gap-3.5 rounded-[26px] bg-white px-4 py-3 shadow-[0_10px_26px_rgba(74,90,140,.16)] text-left transition-transform active:scale-95 cursor-pointer"
+                className="card-in flex w-full items-center gap-3.5 rounded-[26px] bg-white px-4 py-3 shadow-[0_10px_26px_rgba(74,90,140,.16)] text-left transition-transform active:scale-95 cursor-pointer"
               >
                 <LockedLevelButton size={54} />
                 <span className="font-display text-[18px] sm:text-[19px] leading-snug font-bold text-ink">
@@ -309,7 +342,7 @@ export function MapScreen() {
                 style={{ transform: `translate3d(${spikePt.x - SPIKE / 2}px, ${spikePt.y - CY + 16 - SPIKE}px, 0)` }}
               >
                 <div className={anim ? '' : 'egg-bob'}>
-                  <Spike stage={stage} mood="calm" size={SPIKE} animate={false} />
+                  <Spike stage={stage} mood="calm" size={SPIKE} animate={false} className="drop-shadow-[0_6px_6px_rgba(0,0,0,.25)]" />
                 </div>
               </div>
             )}
