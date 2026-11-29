@@ -21,6 +21,14 @@ export function useEggSync(s: GameState, dispatch: Dispatch<Action>) {
     return stop
   }, [])
 
+  // The link state comes from the device: without this the game never learns that the egg
+  // connected and the connect screen stays on "Buscando…" forever.
+  useEffect(() => {
+    const off = egg.onConnectionChange((connected) => dispatch({ type: 'EGG_CONNECTION', connected }))
+    if (egg.connected) dispatch({ type: 'EGG_CONNECTION', connected: true })
+    return off
+  }, [dispatch])
+
   // Reviewer jumps and logout set `connected` directly: the simulator follows.
   useEffect(() => {
     if (s.connected && !egg.connected && egg.source === 'virtual') virtualEgg.forceConnected(true)
