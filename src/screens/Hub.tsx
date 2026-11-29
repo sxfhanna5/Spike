@@ -321,6 +321,20 @@ export function Profile() {
                 <p className="font-sans text-[14px] leading-4 font-bold text-ink2">Conexión al huevo</p>
                 <p className="flex items-center gap-2 font-display text-[20px] leading-7 font-semibold"><ConnDot on={s.connected} />{s.connected ? 'Conectado' : 'Desconectado'}</p>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (s.connected) {
+                    void egg.disconnect()
+                  } else {
+                    dispatch({ type: 'GOTO', screen: 'connect' })
+                  }
+                }}
+                className="btn3d inline-flex min-h-12 items-center rounded-full px-5 font-display text-[16px] font-semibold"
+                style={{ '--bg': s.connected ? '#FFF0EC' : '#45C1FF', '--edge': s.connected ? '#D96500' : '#1C72B8', '--fg': s.connected ? '#B3341F' : '#fff' } as React.CSSProperties}
+              >
+                {s.connected ? 'Desconectar' : 'Conectar'}
+              </button>
             </div>
           </section>
 
