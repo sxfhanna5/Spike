@@ -543,6 +543,23 @@ export function Connect() {
 
   const userName = s.account?.name || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screen') === 'connect' ? 'Sebas' : null)
 
+  const debugTimer = useRef<number | null>(null)
+  const startDebugPress = () => {
+    if (debugTimer.current) window.clearTimeout(debugTimer.current)
+    debugTimer.current = window.setTimeout(() => dispatch({ type: 'GOTO', screen: 'debug' }), 1200)
+  }
+  const cancelDebugPress = () => {
+    if (debugTimer.current) window.clearTimeout(debugTimer.current)
+    debugTimer.current = null
+  }
+  const debugPressProps = {
+    onPointerDown: startDebugPress,
+    onPointerUp: cancelDebugPress,
+    onPointerLeave: cancelDebugPress,
+    onPointerCancel: cancelDebugPress,
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+  }
+
   return (
     <SkyScreen>
       {/* Top bar: back button + user indicator with original profile avatar */}
@@ -561,7 +578,7 @@ export function Connect() {
         </button>
         {userName && (
           <span className="flex items-center rounded-full bg-white/90 py-1.5 pr-4 pl-1.5 font-display text-[16px] font-semibold shadow-[0_3px_8px_rgba(0,0,0,.1)]">
-            <span className="mr-2 inline-grid size-8 place-items-center align-middle overflow-hidden">
+            <span className="mr-2 inline-grid size-8 place-items-center align-middle overflow-hidden" {...debugPressProps}>
               <ProfileFace size={32} />
             </span>
             {userName}
