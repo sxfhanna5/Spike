@@ -1,26 +1,29 @@
-import { LineSplitter, TransportError, type EggTransport } from './transport'
+﻿import { LineSplitter, TransportError, type EggTransport } from './transport'
+import { eggManager } from './manager'
 
-/* Nordic UART service: the app writes on RX (...0002...) and the egg notifies on TX (...0003...). */
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e'
 const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'
 const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'
 const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 10000]
 
-// Web Bluetooth is not in the TypeScript DOM lib.
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type BtDevice = any
-type BtChar = any
+function withTimeout<T>(promise: Promise<T>, ms: number, errorMessage: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      window.setTimeout(() => reject(new TransportError('open', errorMessage)), ms)
+    ),
+  ])
+}
 
-/** BLE NUS transport. It cannot see classic SPP devices such as "DinoAmber_ESP32". */
 export class BleTransport implements EggTransport {
   readonly kind = 'ble' as const
   readonly name = 'Bluetooth BLE (NUS)'
   connected = false
   lastError = ''
 
-  private device: BtDevice = null
-  private rx: BtChar = null
-  private tx: BtChar = null
+  private device: any = null
+  private rx: any = null
+  private tx: any = null
   private wantConnected = false
   private attempt = 0
   private reconnectTimer = 0
@@ -45,32 +48,40 @@ export class BleTransport implements EggTransport {
       if (!this.device) {
         this.device = await bt.requestDevice({ filters: [{ services: [NUS_SERVICE] }], optionalServices: [NUS_SERVICE] })
         this.device.addEventListener('gattserverdisconnected', () => this.lost())
+        ;(eggManager as any).log?.('sys', 'BLE: dispositivo elegido')
       }
       await this.open()
     } catch (error) {
       this.wantConnected = false
+      this.disconnectClean()
       if (error instanceof TransportError) throw error
       if (error instanceof DOMException && error.name === 'NotFoundError') {
         throw new TransportError('cancelled', 'No se eligió ningún huevo Bluetooth.', error)
       }
-      throw new TransportError(
-        'open',
-        'No se pudo conectar por BLE. El firmware SPP clásico no aparece: usa USB o el puente.',
-        error,
-      )
+      throw error
     }
   }
 
   async disconnect() {
     this.wantConnected = false
     window.clearTimeout(this.reconnectTimer)
-    this.device?.gatt?.disconnect()
+    await this.disconnectClean()
     this.setConnected(false)
+  }
+
+  private async disconnectClean() {
+    try {
+      if (this.device?.gatt?.connected) {
+        this.device.gatt.disconnect()
+      }
+    } catch {
+      /* ignore */
+    }
   }
 
   async sendLine(line: string) {
     if (!this.connected || !this.rx) throw new TransportError('closed', 'El huevo no está conectado.')
-    const data = new TextEncoder().encode(`${line}\n`)
+    const data = new TextEncoder().encode(line + '\n')
     try {
       await (this.rx.writeValueWithoutResponse ? this.rx.writeValueWithoutResponse(data) : this.rx.writeValue(data))
     } catch (error) {
@@ -91,13 +102,108 @@ export class BleTransport implements EggTransport {
 
   private async open() {
     if (!this.device) return
-    const server = await this.device.gatt.connect()
-    const service = await server.getPrimaryService(NUS_SERVICE)
-    this.rx = await service.getCharacteristic(NUS_RX)
-    this.tx = await service.getCharacteristic(NUS_TX)
-    await this.tx.startNotifications()
+
+    if (this.device.gatt?.connected) {
+      this.device.gatt.disconnect()
+      await new Promise((r) => window.setTimeout(r, 400))
+    }
+
+    let server: any = null
+    let lastErr: any = null
+    for (let i = 1; i <= 3; i++) {
+      try {
+        server = await withTimeout(
+          this.device.gatt.connect(),
+          12000,
+          'El huevo no respondió al conectar el GATT (intento ' + i + '/3). Reinicia la caja e intenta otra vez.'
+        )
+        break
+      } catch (err) {
+        lastErr = err
+        if (i < 3) {
+          await new Promise((r) => window.setTimeout(r, 800))
+        }
+      }
+    }
+    if (!server) {
+      this.disconnectClean()
+      throw lastErr instanceof TransportError
+        ? lastErr
+        : new TransportError('open', 'No se pudo conectar el GATT. Reinicia la caja e intenta otra vez.', lastErr)
+    }
+
+    ;(eggManager as any).log?.('sys', 'GATT conectado')
+    await new Promise((r) => window.setTimeout(r, 600))
+
+    let service: any = null
+    let serviceErr: any = null
+    for (let i = 1; i <= 3; i++) {
+      try {
+        service = await withTimeout(
+          server.getPrimaryService(NUS_SERVICE),
+          10000,
+          'No se encontró el servicio NUS (intento ' + i + '/3). Reinicia la caja e intenta otra vez.'
+        )
+        break
+      } catch (err) {
+        serviceErr = err
+        if (i < 3) {
+          await new Promise((r) => window.setTimeout(r, 700))
+        }
+      }
+    }
+    if (!service) {
+      this.disconnectClean()
+      throw serviceErr instanceof TransportError
+        ? serviceErr
+        : new TransportError('open', 'No se encontró el servicio NUS. Reinicia la caja e intenta otra vez.', serviceErr)
+    }
+
+    ;(eggManager as any).log?.('sys', 'servicio NUS encontrado')
+
+    this.rx = await withTimeout(
+      service.getCharacteristic(NUS_RX),
+      10000,
+      'No se encontró la característica RX. Reinicia la caja e intenta otra vez.'
+    )
+    this.tx = await withTimeout(
+      service.getCharacteristic(NUS_TX),
+      10000,
+      'No se encontró la característica TX. Reinicia la caja e intenta otra vez.'
+    )
+
+    ;(eggManager as any).log?.('sys', 'características listas')
+
     this.tx.removeEventListener('characteristicvaluechanged', this.onData)
     this.tx.addEventListener('characteristicvaluechanged', this.onData)
+
+    let notifSuccess = false
+    let notifErr: any = null
+    for (let i = 1; i <= 2; i++) {
+      try {
+        await withTimeout(
+          this.tx.startNotifications(),
+          8000,
+          'No se pudieron activar las notificaciones (intento ' + i + '/2). Reinicia la caja e intenta otra vez.'
+        )
+        notifSuccess = true
+        break
+      } catch (err) {
+        notifErr = err
+        if (i < 2) {
+          await new Promise((r) => window.setTimeout(r, 700))
+        }
+      }
+    }
+    if (!notifSuccess) {
+      this.disconnectClean()
+      throw notifErr instanceof TransportError
+        ? notifErr
+        : new TransportError('open', 'No se pudieron activar las notificaciones. Reinicia la caja e intenta otra vez.', notifErr)
+    }
+
+    ;(eggManager as any).log?.('sys', 'notificaciones activas')
+
     this.attempt = 0
     this.splitter.reset()
     this.setConnected(true)
@@ -117,7 +223,10 @@ export class BleTransport implements EggTransport {
     this.attempt++
     window.clearTimeout(this.reconnectTimer)
     this.reconnectTimer = window.setTimeout(() => {
-      this.open().catch(() => this.lost())
+      this.open().catch(() => {
+        this.disconnectClean()
+        this.lost()
+      })
     }, delay)
   }
 

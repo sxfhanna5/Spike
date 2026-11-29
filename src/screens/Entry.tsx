@@ -457,11 +457,36 @@ export function useConnectFlow() {
     setError('')
     virtualEgg.failNext = kind === 'virtual' && s.simFail && !s.failedOnce
     dispatch({ type: 'CONNECT_START' })
-    egg.connect().catch((reason) => {
+
+    let timedOut = false
+    const globalTimeout = window.setTimeout(() => {
+      timedOut = true
+      setError('El huevo no respondió en el tiempo límite. Reinicia la caja e intenta otra vez.')
+      dispatch({ type: 'CONNECT_FAIL' })
+      egg.disconnect().catch(() => {})
+    }, 30000)
+
+    egg.connect().then(() => {
+      window.clearTimeout(globalTimeout)
+    }).catch((reason) => {
+      window.clearTimeout(globalTimeout)
+      if (timedOut) return
       setError(errorMessage(reason))
       dispatch({ type: 'CONNECT_FAIL' })
     })
   }
+  useEffect(() => {
+    if (s.link !== 'searching') return
+    const timer = window.setTimeout(() => {
+      if (s.link === 'searching') {
+        setError('El huevo no respondió. Reinicia la caja e intenta otra vez.')
+        dispatch({ type: 'CONNECT_FAIL' })
+        egg.disconnect().catch(() => {})
+      }
+    }, 30000)
+    return () => window.clearTimeout(timer)
+  }, [s.link, dispatch])
+
   return { state, start, kind, setKind, error }
 }
 
