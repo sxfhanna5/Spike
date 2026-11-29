@@ -4,7 +4,7 @@ import { boxControls, isPaused, lit } from '../game/engine'
 import { useGame } from '../game/context'
 import { Icon, Shape } from './glyphs'
 import { Avatar } from './ui'
-import { egg, EGG_MODE, virtualEgg, type EggButton } from '../egg'
+import { egg, virtualEgg, type EggButton } from '../egg'
 import { useConnectFlow } from '../screens/Entry'
 
 const N = 12
@@ -47,15 +47,6 @@ export function EggBox() {
       : hatch
         ? { icon: <Icon name="sparkle" size={16} />, text: '¡Eclosión!' }
         : { icon: <Icon name="flame" size={16} />, text: paused ? 'En pausa' : 'Calor del huevo' }
-  if (EGG_MODE === 'ble') {
-    return (
-      <section className="flex h-full flex-col items-center justify-center gap-4 rounded-[40px] bg-[#FDF6E4] p-8 text-center shadow-[0_24px_48px_rgba(74,90,140,.16)]">
-        <Icon name={s.connected ? 'bluetooth' : 'bluetoothOff'} size={64} color={s.connected ? '#45C1FF' : '#9AA5B1'} />
-        <h2 className="font-display text-[24px] leading-8 font-semibold">Huevo real por Bluetooth</h2>
-        <p className="font-sans text-[16px] font-semibold text-ink2">{s.connected ? 'Conectado' : 'Sin conexión'}</p>
-      </section>
-    )
-  }
   const owner = controls.owner
   const active = controls.colors || controls.help
 
@@ -141,7 +132,7 @@ export function EggBox() {
         <span className="flex items-center gap-1.5"><span className="size-3 rounded-full bg-[#FF8001]" /> Calor: solo sube</span>
         <span className="flex items-center gap-1.5"><span className="size-3 rounded-full bg-[#E7B3FF]" /> Modo maestro</span>
         <span className="flex items-center gap-1.5"><span className="size-3 rounded-full bg-[#45C1FF]" /> Sin conexión</span>
-        <span className="w-full text-center">Brillo máx. 100/255 · máx. 3 destellos por segundo · sin luces que giran</span>
+        <span className="w-full text-center">Brillo máx. 60/255 · máx. 3 destellos por segundo · sin luces que giran</span>
       </div>
     </section>
   )

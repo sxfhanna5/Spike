@@ -3,9 +3,11 @@ import { useGame } from '../game/context'
 import { SkyHills } from '../art/SkyHills'
 import { Btn, ProfileFace, Screen, Spike, usePausedTimeout } from '../components/ui'
 import { Icon } from '../components/glyphs'
-import { egg, virtualEgg } from '../egg'
+import { egg, eggManager, transportOptions, virtualEgg, type TransportKind } from '../egg'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { getUserStorageKey } from '../game/engine'
+import { TransportPicker } from '../components/TransportPicker'
+import { errorMessage } from '../egg/transport'
 
 /* ============================== shared bits ============================== */
 
@@ -434,17 +436,33 @@ export function Register() {
 
 /* ============================== S5 · Conectar huevo ============================== */
 
-/** Starts the link with the egg (simulator or Bluetooth, through the EggDevice interface). Shared with the disconnected sheet. */
+/** Starts the link with the egg (USB, BLE, bridge or simulator). Shared with the disconnected sheet. */
 export function useConnectFlow() {
   const { s, dispatch } = useGame()
+  const [kind, setKindState] = useState<TransportKind>(eggManager.activeKind)
+  const [error, setError] = useState('')
   const state: 'idle' | 'searching' | 'connected' | 'error' = s.connected ? 'connected' : s.link === 'searching' ? 'searching' : s.link === 'error' ? 'error' : 'idle'
+  const setKind = (next: TransportKind) => {
+    eggManager.setKind(next)
+    setKindState(next)
+    setError('')
+  }
   const start = () => {
     if (s.link === 'searching') return
-    virtualEgg.failNext = s.simFail && !s.failedOnce
+    const option = transportOptions().find((item) => item.kind === kind)
+    if (!option?.supported) {
+      setError(option?.reason ?? 'Este transporte no está disponible en este navegador.')
+      return
+    }
+    setError('')
+    virtualEgg.failNext = kind === 'virtual' && s.simFail && !s.failedOnce
     dispatch({ type: 'CONNECT_START' })
-    egg.connect().catch(() => dispatch({ type: 'CONNECT_FAIL' }))
+    egg.connect().catch((reason) => {
+      setError(errorMessage(reason))
+      dispatch({ type: 'CONNECT_FAIL' })
+    })
   }
-  return { state, start }
+  return { state, start, kind, setKind, error }
 }
 
 /** Big Spike-egg that trembles, lights up with a soft blue elevation shadow, or goes dark. */
@@ -489,13 +507,13 @@ export function BigEgg({ state, size = 220, blue }: { state: 'idle' | 'searching
 
 export function Connect() {
   const { s, dispatch } = useGame()
-  const { state, start } = useConnectFlow()
+  const { state, start, kind, setKind, error } = useConnectFlow()
   usePausedTimeout(() => dispatch({ type: 'CONNECT_NEXT' }), 1500, state === 'connected')
   const copy = {
-    idle: { t: 'Conecta el huevo', d: 'Enciéndelo y ponlo cerca del celular.' },
+    idle: { t: 'Conecta el huevo', d: 'Elige USB, Bluetooth o el puente local.' },
     searching: { t: 'Buscando…', d: 'El huevo tiembla cuando te encuentra.' },
     connected: { t: '¡Conectado!', d: 'Spike despierta. Vamos…' },
-    error: { t: 'No lo encontramos', d: 'Acércalo y vuelve a intentar.' },
+    error: { t: 'No lo encontramos', d: error || 'Revisa el cable o el puente y vuelve a intentar.' },
   }[state]
 
   const userName = s.account?.name || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screen') === 'connect' ? 'Sebas' : null)
@@ -539,8 +557,13 @@ export function Connect() {
           <div className="card mt-4 flex w-full flex-col items-center gap-1.5 px-6 pt-5 pb-6 text-center" aria-live="polite">
             <h1 className="font-display text-[28px] leading-8 font-semibold text-ink">{copy.t}</h1>
             <p className="min-h-6 text-center font-sans text-[16px] leading-6 font-semibold text-ink2">{copy.d}</p>
+            {(state === 'idle' || state === 'error') && (
+              <div className="mt-4 w-full">
+                <TransportPicker value={kind} onChange={setKind} />
+              </div>
+            )}
             <div className="mt-4 w-full">
-              {state === 'idle' && <Btn icon="bluetooth" onClick={start}>Conectar huevo</Btn>}
+              {state === 'idle' && <Btn icon={kind === 'ble' ? 'bluetooth' : 'download'} onClick={start}>Conectar huevo</Btn>}
               {state === 'searching' && (
                 <div className="flex h-[60px] items-center justify-center gap-2" aria-hidden>
                   {[0, 1, 2].map((k) => (

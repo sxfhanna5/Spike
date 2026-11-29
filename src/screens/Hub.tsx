@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useGame } from '../game/context'
 import { FULL_RULES, MODULES, MODULE_IDS, STAGES, TOTAL_CASILLAS, type ModuleId } from '../game/data'
 import { stageOf, stageUnlocked, toCSV } from '../game/engine'
@@ -233,6 +233,22 @@ export function Profile() {
   const m = moduleOf(activeCasilla(s.done))
   const [editing, setEditing] = useState(false)
   const [pw, setPw] = useState('')
+  const debugTimer = useRef<number | null>(null)
+  const startDebugPress = () => {
+    if (debugTimer.current) window.clearTimeout(debugTimer.current)
+    debugTimer.current = window.setTimeout(() => dispatch({ type: 'GOTO', screen: 'debug' }), 1200)
+  }
+  const cancelDebugPress = () => {
+    if (debugTimer.current) window.clearTimeout(debugTimer.current)
+    debugTimer.current = null
+  }
+  const debugPressProps = {
+    onPointerDown: startDebugPress,
+    onPointerUp: cancelDebugPress,
+    onPointerLeave: cancelDebugPress,
+    onPointerCancel: cancelDebugPress,
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+  }
   const logout = async () => {
     if (isSupabaseConfigured) {
       await supabase.auth.signOut()
@@ -267,7 +283,7 @@ export function Profile() {
       <div className="no-scrollbar absolute inset-0 overflow-y-auto overscroll-contain touch-pan-y px-5 pt-8 sm:pt-9 pb-[calc(12.5rem+env(safe-area-inset-bottom,0px))]">
         <h1 className="mb-4 px-1 font-display text-[36px] leading-10 font-bold text-white drop-shadow-[0_3px_0_rgba(0,123,185,.5)]">Perfil</h1>
         <div className="flex flex-col items-center">
-          <div className="relative grid size-[150px] place-items-center rounded-full bg-white shadow-[0_10px_26px_rgba(0,0,0,.14)]">
+          <div className="relative grid size-[150px] place-items-center rounded-full bg-white shadow-[0_10px_26px_rgba(0,0,0,.14)]" {...debugPressProps}>
             <Spike stage={stage} mood="happy" size={118} />
             <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full px-4 py-1 font-display text-[18px] font-semibold text-white shadow-[0_4px_0_rgba(0,0,0,.18)]" style={{ background: m.accent }}>Nv {m.id}</span>
           </div>
@@ -275,7 +291,7 @@ export function Profile() {
         <div className="mt-7 flex flex-col gap-4">
           <section className="card p-5">
             <div className="flex items-center gap-3">
-              <ProfileFace size={52} />
+              <span {...debugPressProps}><ProfileFace size={52} /></span>
               <div className="min-w-0">
                 <p className="font-sans text-[14px] leading-4 font-bold text-ink2">Usuario</p>
                 <p className="truncate font-display text-[22px] leading-7 font-semibold">{acc.name}</p>

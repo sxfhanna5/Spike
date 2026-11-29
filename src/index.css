@@ -650,64 +650,22 @@
   pointer-events: none;
 }
 
-/* ---------- map layers ---------- */
-/* Map layers live inside the art scaled to 0.37, so these distances are in design units. */
-.map-art {
-  contain: layout paint;
-}
-/* Expensive filter animations are disabled on the huge map art; ambient lights use opacity instead. */
-.map-art .shimmer {
-  animation: map-glow 4.6s ease-in-out infinite;
-  will-change: opacity;
-}
-.map-art .shine {
-  animation: map-glow 5.2s ease-in-out infinite;
-  will-change: opacity;
-}
-@keyframes map-glow {
-  0%,
-  100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-/* Selective ambient motion: water, leaves, clouds and lights move; the path, tiles and
-   key structures stay static so the map is still easy to read on a phone. */
+/* ---------- ambient motion for SkyHills ---------- */
 @keyframes drift {
   from { transform: translateX(-84px); }
   to { transform: translateX(84px); }
 }
 .drift { animation: drift 24s ease-in-out infinite alternate; }
-@keyframes waves {
-  0%, 100% { transform: translateX(0) scaleY(1); opacity: 1; }
-  50% { transform: translateX(20px) scaleY(1.09); opacity: 0.92; }
-}
-.waves { animation: waves 5s ease-in-out infinite; }
 @keyframes sway {
   from { transform: rotate(-2.2deg); }
   to { transform: rotate(2.2deg); }
 }
 .sway { transform-origin: 50% 100%; animation: sway 4.2s ease-in-out infinite alternate; }
 .sway-s { animation-duration: 3.1s; }
-@keyframes shimmer {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.07); }
-}
-.shimmer { animation: shimmer 5s ease-in-out infinite; }
 .v1 { animation-delay: -1.7s !important; animation-duration: 5.4s; }
 .v2 { animation-delay: -3.1s !important; animation-duration: 6.2s; }
 .drift.v1 { animation-duration: 31s; }
 .drift.v2 { animation-duration: 37s; animation-direction: alternate-reverse; }
-.par { position: absolute; inset: 0; pointer-events: none; will-change: transform; backface-visibility: hidden; }
-.par-1 { transform: translateY(calc(var(--py, 0px) * 2.677)); }
-.par-2 { transform: translateY(calc(var(--py, 0px) * 1.34)); }
-@keyframes shine {
-  0%, 100% { filter: brightness(1) saturate(1); }
-  50% { filter: brightness(1.12) saturate(1.12); }
-}
-.shine { animation: shine 6s ease-in-out infinite; }
 @keyframes tile-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.07); }
