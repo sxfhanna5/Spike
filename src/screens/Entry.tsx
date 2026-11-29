@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { useGame } from '../game/context'
 import { SkyHills } from '../art/SkyHills'
 import { Btn, ProfileFace, Screen, Spike, usePausedTimeout } from '../components/ui'
