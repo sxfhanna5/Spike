@@ -326,6 +326,7 @@ export function Profile() {
             {(s.connected === false || s.link === 'error') && (
               <TransportPicker value={eggManager.activeKind} onChange={eggManager.setKind} />
             )}
+          </section>
 
           <Btn icon="exit" onClick={() => void logout()}>Cerrar sesión</Btn>
         </div>
