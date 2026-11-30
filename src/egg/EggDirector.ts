@@ -4,7 +4,29 @@ import type { EggButton, EggDevice, EggScene } from './types'
 
 const nextModuleColor = (level: ModuleId) => (level < 5 ? MODULES[(level + 1) as ModuleId].color : MODULES[level].color)
 
+/** What the ring shows by default across every screen:
+ * - master mode = #E7B3FF
+ * - kid screens & turns = #FF8001
+ * - parent screens & turns = #45C1FF
+ * - map, progress, album & default = progress bar & current module color
+ */
+export const sceneFor = (s: GameState): EggScene => {
+  if (s.screen === 'master' || s.intro?.kind === 'teacher') return 'MASTER'
+  if (s.screen === 'map' || s.screen === 'good' || s.screen === 'hatch' || s.screen === 'album') return 'MAP'
+  if (s.screen === 'tutorialKid') return 'KID'
+  if (s.screen === 'tutorialParent') return 'PARENT'
+  if (isPlay(s)) return (s.intro?.who ?? s.facing) === 'papa' ? 'PARENT' : 'KID'
+  if (s.screen === 'profile') return (s.intro?.who ?? s.facing) === 'papa' ? 'PARENT' : 'KID'
+  if (s.screen === 'debug' || s.screen === 'investigator') return 'PARENT'
+  // 'connect', etc.
+  return 'MAP'
+}
+
 export const eggColorFor = (s: GameState) => {
+  const scene = sceneFor(s)
+  if (scene === 'MASTER') return '#E7B3FF'
+  if (scene === 'KID') return '#FF8001'
+  if (scene === 'PARENT') return '#45C1FF'
   const module = s.inLevel || s.fx.mode === 'hatch' || s.fx.mode === 'levelup' ? s.level : moduleOf(activeCasilla(s.done)).id
   return MODULES[module].color
 }
@@ -16,14 +38,6 @@ export const ringProgress = (s: GameState) => {
   const size = m.last - m.first + 1
   const completed = Math.max(0, Math.min(size, s.done - (m.first - 1)))
   return Math.round((completed / size) * 12)
-}
-
-/** What the ring shows by default: map = progress bar · reto = colour of whoever has the turn · master = light purple. */
-export const sceneFor = (s: GameState): EggScene => {
-  if (s.screen === 'map' || s.screen === 'good' || s.screen === 'hatch') return 'MAP'
-  if (s.screen === 'master') return 'MASTER'
-  if (isPlay(s)) return (s.intro?.who ?? s.facing) === 'papa' ? 'PARENT' : 'KID'
-  return 'OFF'
 }
 
 const turnKeyOf = (s: GameState) =>
@@ -72,6 +86,7 @@ export class EggDirector {
       if (wasConnected) {
         this.egg.stopEffect?.()
         this.egg.setInput?.(false)
+        this.egg.setScene?.('OFF')
       }
       this.lastInput = null
       this.lastScene = null
@@ -100,7 +115,13 @@ export class EggDirector {
     }
 
     if (scene !== this.lastScene) {
+      if (this.lastScene === 'MASTER' && scene !== 'MASTER') {
+        this.egg.stopEffect?.()
+      }
       this.egg.setScene?.(scene)
+      if (scene === 'MASTER') {
+        this.egg.play('TEACH')
+      }
       this.lastScene = scene
     }
 
@@ -127,6 +148,8 @@ export class EggDirector {
         this.lastHeat = heat
       } else if (s.screen === 'almost') {
         this.egg.play('CASI')
+      } else if (s.screen === 'master') {
+        this.egg.play('TEACH')
       } else if (s.screen === 'hatch') {
         this.egg.setHeat(heat)
         this.egg.play('HATCH')

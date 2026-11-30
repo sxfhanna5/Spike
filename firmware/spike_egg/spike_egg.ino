@@ -35,6 +35,9 @@ volatile bool clientConnected = false;
 bool wasConnected = false;
 
 /* ---------------------------------- state ---------------------------------- */
+enum Scene : uint8_t { SC_MAP, SC_KID, SC_PARENT, SC_MASTER, SC_OFF };
+Scene currentScene = SC_MAP;
+
 int heat = 0;                       // 0..12 lit heat LEDs
 int prevHeat = 0;                   // heat when the running effect started
 uint32_t moduleColor = 0xFF8001;    // C:RRGGBB
@@ -98,8 +101,37 @@ static void compose(Rgbf* out, uint8_t effect, int32_t t, bool holdState) {
       if (L.kind == K_SEQ) for (int i = 0; i < LED_COUNT; i++) hidden[i] = inTarget(L.target, i);
     }
   }
+  // Soft breathing factor for base scenes (3.5 s period, smooth sinusoidal between 0.60 and 1.0)
+  float breathe = 0.60f + 0.40f * (0.5f - 0.5f * cosf(2.0f * PI * ((millis() % 3500) / 3500.0f)));
+
   if (!(def && def->replaceBase && active)) {
-    for (int i = 0; i < LED_COUNT; i++) if (i < heat && !hidden[i]) { Rgbf h = heatColor(i); out[i] = {h.r * gain, h.g * gain, h.b * gain}; }
+    if (currentScene == SC_OFF) {
+      // Off: LEDs remain 0
+    } else if (currentScene == SC_KID) {
+      Rgbf col = unpack(0xFF8001); // Niño: Naranja SPIKE
+      for (int i = 0; i < LED_COUNT; i++) out[i] = {col.r * breathe, col.g * breathe, col.b * breathe};
+    } else if (currentScene == SC_PARENT) {
+      Rgbf col = unpack(0x45C1FF); // Padre: Azul SPIKE
+      for (int i = 0; i < LED_COUNT; i++) out[i] = {col.r * breathe, col.g * breathe, col.b * breathe};
+    } else if (currentScene == SC_MASTER) {
+      Rgbf col = unpack(0xE7B3FF); // Modo Maestro: Lila SPIKE exacto
+      for (int i = 0; i < LED_COUNT; i++) out[i] = {col.r * breathe, col.g * breathe, col.b * breathe};
+    } else { // SC_MAP
+      if (heat > 0) {
+        for (int i = 0; i < LED_COUNT; i++) {
+          if (i < heat && !hidden[i]) {
+            Rgbf h = heatColor(i);
+            out[i] = {h.r * gain * breathe, h.g * gain * breathe, h.b * gain * breathe};
+          }
+        }
+      } else {
+        // Module color soft breathing even at heat 0 so the ring stays active
+        Rgbf mod = unpack(moduleColor);
+        for (int i = 0; i < LED_COUNT; i++) {
+          out[i] = {mod.r * breathe * 0.45f, mod.g * breathe * 0.45f, mod.b * breathe * 0.45f};
+        }
+      }
+    }
   }
   if (!live) return;
 
@@ -200,9 +232,24 @@ static void handleLine(String line) {
     if (held && fx != FX_HATCH) held = false;
   } else if (line.startsWith("C:") && line.length() >= 8) {
     moduleColor = strtoul(line.substring(2, 8).c_str(), nullptr, 16);
+  } else if (line.startsWith("SC:")) {
+    String sc = line.substring(3);
+    sc.trim();
+    if (sc == "MAP") currentScene = SC_MAP;
+    else if (sc == "KID") currentScene = SC_KID;
+    else if (sc == "PARENT") currentScene = SC_PARENT;
+    else if (sc == "MASTER") currentScene = SC_MASTER;
+    else if (sc == "OFF") currentScene = SC_OFF;
   } else if (line.startsWith("FX:")) {
-    int id = fxIndex(line.substring(3));
-    if (id >= 0) playFx(id);
+    String fxName = line.substring(3);
+    fxName.trim();
+    if (fxName == "IDLE") {
+      fx = FX_NONE;
+      held = false;
+    } else {
+      int id = fxIndex(fxName);
+      if (id >= 0) playFx(id);
+    }
   }
 }
 
@@ -276,8 +323,15 @@ void loop() {
   // link state: without a phone the egg breathes in light blue (WAIT)
   if (clientConnected != wasConnected) {
     wasConnected = clientConnected;
-    if (clientConnected) { fx = FX_NONE; held = false; }
-    else { heat = 0; playFx(FX_WAIT); BLEDevice::startAdvertising(); }
+    if (clientConnected) {
+      fx = FX_NONE;
+      held = false;
+    } else {
+      heat = 0;
+      currentScene = SC_MAP;
+      playFx(FX_WAIT);
+      BLEDevice::startAdvertising();
+    }
   }
   if (!clientConnected && fx != FX_WAIT) playFx(FX_WAIT);
 
@@ -304,6 +358,20 @@ void loop() {
         for (int i = 0; i < LED_COUNT; i++) { if (f[i].r > px[i].r) px[i].r = f[i].r; if (f[i].g > px[i].g) px[i].g = f[i].g; if (f[i].b > px[i].b) px[i].b = f[i].b; }
       }
     }
-    show(px);
+
+    // Progressive transition (exponential smoothing) so colors never jump abruptly
+    static Rgbf smoothPx[LED_COUNT];
+    static bool initSmooth = false;
+    if (!initSmooth) {
+      for (int i = 0; i < LED_COUNT; i++) smoothPx[i] = px[i];
+      initSmooth = true;
+    } else {
+      for (int i = 0; i < LED_COUNT; i++) {
+        smoothPx[i].r += (px[i].r - smoothPx[i].r) * 0.12f;
+        smoothPx[i].g += (px[i].g - smoothPx[i].g) * 0.12f;
+        smoothPx[i].b += (px[i].b - smoothPx[i].b) * 0.12f;
+      }
+    }
+    show(smoothPx);
   }
 }

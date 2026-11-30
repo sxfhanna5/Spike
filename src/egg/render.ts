@@ -1,5 +1,5 @@
 import data from './effects.json'
-import type { EffectName } from './types'
+import type { EffectName, EggScene } from './types'
 
 /* ============================== data types (mirror effects.json) ============================== */
 
@@ -53,6 +53,7 @@ export interface RenderCtx {
   connected: boolean
   /** The last HATCH state stays until something else is sent. */
   held: boolean
+  scene?: EggScene
 }
 
 const smooth = (x: number) => x * x * (3 - 2 * x)
@@ -104,7 +105,7 @@ export function renderLeds(ctx: RenderCtx): Rgb[] {
 
   if (!ctx.connected && !(def && ctx.effect === 'WAIT')) return out
 
-  // 1) base: the heat
+  // 1) base: scene with soft breathing (3.5 s period, smooth sinusoidal between 0.60 and 1.0)
   let gain = 1
   let hidden: boolean[] = []
   if (active && def) {
@@ -116,8 +117,38 @@ export function renderLeds(ctx: RenderCtx): Rgb[] {
       }
     }
   }
+
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  const breathe = 0.6 + 0.4 * (0.5 - 0.5 * Math.cos((2 * Math.PI * (now % 3500)) / 3500))
+
   if (!(def?.replaceBase && active)) {
-    for (let i = 0; i < LEDS; i++) if (i < ctx.heat && !hidden[i]) out[i] = heatColor(i).map((v) => (v / 255) * gain) as Rgb
+    const sc = ctx.scene ?? 'MAP'
+    if (sc === 'OFF') {
+      // All LEDs off
+    } else if (sc === 'KID') {
+      const col = hexToRgb('FF8001')
+      for (let i = 0; i < LEDS; i++) out[i] = col.map((v) => (v / 255) * breathe) as Rgb
+    } else if (sc === 'PARENT') {
+      const col = hexToRgb('45C1FF')
+      for (let i = 0; i < LEDS; i++) out[i] = col.map((v) => (v / 255) * breathe) as Rgb
+    } else if (sc === 'MASTER') {
+      const col = hexToRgb('E7B3FF')
+      for (let i = 0; i < LEDS; i++) out[i] = col.map((v) => (v / 255) * breathe) as Rgb
+    } else {
+      // MAP
+      if (ctx.heat > 0) {
+        for (let i = 0; i < LEDS; i++) {
+          if (i < ctx.heat && !hidden[i]) {
+            out[i] = heatColor(i).map((v) => (v / 255) * gain * breathe) as Rgb
+          }
+        }
+      } else {
+        const mod = hexToRgb(ctx.module || 'FF8001')
+        for (let i = 0; i < LEDS; i++) {
+          out[i] = mod.map((v) => (v / 255) * breathe * 0.45) as Rgb
+        }
+      }
+    }
   }
 
   // 2) layers

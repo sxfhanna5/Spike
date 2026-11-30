@@ -13,6 +13,8 @@ export class VirtualEgg implements EggDevice {
   failNext = false
   heat = 0
   color = '#FF8001'
+  scene: EggScene = 'MAP'
+  private smoothPx: Rgb[] = Array.from({ length: LEDS }, () => [0, 0, 0])
   private effect: EffectName | null = 'WAIT'
   private startedAt = performance.now()
   private prevHeat = 0
@@ -61,6 +63,7 @@ export class VirtualEgg implements EggDevice {
     this.note(`C:${hex.replace('#', '').toUpperCase()}`)
   }
   setScene(scene: EggScene) {
+    this.scene = scene
     this.note(`SC:${scene}`)
   }
   play(effect: EffectName) {
@@ -140,8 +143,25 @@ export class VirtualEgg implements EggDevice {
         t = null
       }
     }
-    const ctx = { t, effect: this.effect, prevHeat: this.prevHeat, heat: this.heat, module: this.color, connected: this.connected, held: this.held }
-    const main = renderLeds(ctx)
+    const ctx = {
+      t,
+      effect: this.effect,
+      prevHeat: this.prevHeat,
+      heat: this.heat,
+      module: this.color,
+      connected: this.connected,
+      held: this.held,
+      scene: this.scene,
+    }
+    const raw = renderLeds(ctx)
+    // Progressive transition (exponential smoothing) between colors and scenes
+    const main = raw.map((c, i) => {
+      const s = this.smoothPx[i]
+      s[0] += (c[0] - s[0]) * 0.18
+      s[1] += (c[1] - s[1]) * 0.18
+      s[2] += (c[2] - s[2]) * 0.18
+      return [s[0], s[1], s[2]] as Rgb
+    })
     // the PRESS flash is local to the firmware: it is added over whatever is showing
     const pt = this.lastPress ? now - this.lastPress.at : Infinity
     if (this.connected && pt < EFFECTS.PRESS.dur) {
