@@ -535,11 +535,15 @@ export function Connect() {
   const { state, start, kind, setKind, error } = useConnectFlow()
   usePausedTimeout(() => dispatch({ type: 'CONNECT_NEXT' }), 1500, state === 'connected')
   const copy = {
-    idle: { t: 'Conecta el huevo', d: 'Elige USB, Bluetooth o el puente local.' },
+    idle: { t: 'Conecta el huevo', d: 'Es opcional. Elige USB, Bluetooth o el puente local.' },
     searching: { t: 'Buscando…', d: 'El huevo tiembla cuando te encuentra.' },
     connected: { t: '¡Conectado!', d: 'Spike despierta. Vamos…' },
     error: { t: 'No lo encontramos', d: error || 'Revisa el cable o el puente y vuelve a intentar.' },
   }[state]
+  const skip = () => {
+    void egg.disconnect().catch(() => {})
+    dispatch({ type: 'GOTO', screen: 'map' })
+  }
 
   const userName = s.account?.name || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screen') === 'connect' ? 'Sebas' : null)
 
@@ -594,29 +598,32 @@ export function Connect() {
           paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
-        <div className="my-auto mx-auto flex w-full max-w-[340px] flex-col items-center">
-          <BigEgg state={state} size={265} />
-          <div className="card mt-4 flex w-full flex-col items-center gap-1.5 px-6 pt-5 pb-6 text-center" aria-live="polite">
-            <h1 className="font-display text-[28px] leading-8 font-semibold text-ink">{copy.t}</h1>
-            <p className="min-h-6 text-center font-sans text-[16px] leading-6 font-semibold text-ink2">{copy.d}</p>
+        <div className="my-auto mx-auto flex w-full max-w-[356px] flex-col items-center">
+          <BigEgg state={state} size={240} />
+          <div className="card mt-3 flex w-full flex-col items-center px-5 pt-5 pb-5 text-center" aria-live="polite">
+            <span
+              className={`mb-2 inline-flex items-center gap-2 rounded-full px-3 py-1 font-sans text-[13px] font-extrabold ${
+                state === 'connected'
+                  ? 'bg-[#E8F8E1] text-[#2E8700]'
+                  : state === 'searching'
+                    ? 'bg-[#EAF8FF] text-[#007BB9]'
+                    : state === 'error'
+                      ? 'bg-[#FFF0EC] text-[#B3341F]'
+                      : 'bg-[#F1F3F8] text-[#65739F]'
+              }`}
+            >
+              <span className={`size-2 rounded-full ${state === 'connected' ? 'bg-[#369C00]' : state === 'searching' ? 'bg-[#45C1FF]' : state === 'error' ? 'bg-[#FF4F1A]' : 'bg-[#9AA5B1]'}`} />
+              {state === 'connected' ? 'Huevo conectado' : state === 'searching' ? 'Buscando huevo' : state === 'error' ? 'Sin conexión' : 'Huevo opcional'}
+            </span>
+            <h1 className="font-display text-[27px] leading-8 font-semibold text-ink">{copy.t}</h1>
+            <p className="mt-1 min-h-6 text-center font-sans text-[15px] leading-6 font-semibold text-ink2">{copy.d}</p>
             {(state === 'idle' || state === 'error') && (
               <div className="mt-4 w-full">
                 <TransportPicker value={kind} onChange={setKind} />
               </div>
             )}
             <div className="mt-4 flex w-full flex-col gap-2">
-              {state === 'idle' && (
-                <>
-                  <Btn icon={kind === 'ble' ? 'bluetooth' : 'download'} onClick={start}>Conectar huevo</Btn>
-                  <button
-                    type="button"
-                    onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
-                    className="font-sans text-[15px] font-bold text-[#FF8001] hover:underline pt-2 cursor-pointer"
-                  >
-                    Jugar sin huevo (Saltar)
-                  </button>
-                </>
-              )}
+              {state === 'idle' && <Btn icon={kind === 'ble' ? 'bluetooth' : 'download'} onClick={start}>Conectar huevo</Btn>}
               {state === 'searching' && (
                 <div className="flex h-[60px] items-center justify-center gap-2" aria-hidden>
                   {[0, 1, 2].map((k) => (
@@ -634,19 +641,23 @@ export function Connect() {
                   <span>Listo</span>
                 </div>
               )}
-              {state === 'error' && (
-                <>
-                  <Btn icon="refresh" onClick={start}>Reintentar</Btn>
-                  <button
-                    type="button"
-                    onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
-                    className="font-sans text-[15px] font-bold text-[#FF8001] hover:underline pt-2 cursor-pointer"
-                  >
-                    Continuar sin huevo
-                  </button>
-                </>
+              {state === 'error' && <Btn icon="refresh" onClick={start}>Reintentar</Btn>}
+              {state !== 'connected' && (
+                <button
+                  type="button"
+                  onClick={skip}
+                  className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-white font-display text-[18px] font-semibold text-[#4A5A8C] shadow-[0_3px_10px_rgba(74,90,140,0.12)] border-2 border-[#E8ECF4] transition-transform active:scale-[0.98] cursor-pointer"
+                >
+                  <Icon name="arrowRight" size={20} solid color="#FF8001" />
+                  Saltar por ahora
+                </button>
               )}
             </div>
+            {state !== 'connected' && (
+              <p className="mt-3 font-sans text-[13px] leading-4 font-semibold text-ink2">
+                Puedes jugar sin huevo y conectarlo después desde Perfil.
+              </p>
+            )}
           </div>
         </div>
       </div>

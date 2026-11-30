@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 
 const json = JSON.parse(fs.readFileSync(new URL('../src/egg/effects.json', import.meta.url), 'utf8'))
-const KIND = { breathe: 'K_BREATHE', pulse: 'K_PULSE', fade: 'K_FADE', heatGain: 'K_HEATGAIN', seq: 'K_SEQ', sparkle: 'K_SPARKLE', hold: 'K_HOLD' }
+const KIND = { breathe: 'K_BREATHE', pulse: 'K_PULSE', fade: 'K_FADE', heatGain: 'K_HEATGAIN', seq: 'K_SEQ', sparkle: 'K_SPARKLE', hold: 'K_HOLD', rainbow: 'K_RAINBOW', randfill: 'K_RANDFILL' }
 const TARGET = { all: 'T_ALL', lit: 'T_LIT', new: 'T_NEW', unlit: 'T_UNLIT' }
 const col = (c) => (c === '$module' ? 'COL_MODULE' : c === 'heat' ? 'COL_HEAT' : '0x' + c.replace('#', '').toUpperCase())
 const f = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n)) + 'f'
@@ -18,6 +18,8 @@ const layer = (L) => {
     case 'seq': o.step = L.step; o.len = L.fade; break
     case 'sparkle': o.life = L.life; o.a = L.peak; o.b = L.rate; break
     case 'hold': o.a = L.level; break
+    case 'rainbow': o.len = L.period; o.a = L.level; break
+    case 'randfill': o.step = L.step; o.len = L.fade; break
   }
   const arr = (xs, fmt) => (xs.length ? xs.map(fmt).join(', ') : '0')
   return `    { ${o.kind}, ${o.target}, ${o.color}, ${o.start}, ${o.dur}, ${o.len}, ${o.step}, ${o.life}, ${o.fadeIn}, ${f(o.a)}, ${f(o.b)}, ${o.times.length}, { ${arr(o.times, String)} }, { ${arr(o.peaks, f)} }, ${o.pal.length}, { ${arr(o.pal, String)} } }`

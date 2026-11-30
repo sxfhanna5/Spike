@@ -12,6 +12,8 @@ export type Layer =
   | { kind: 'seq'; color: string; target: Target; start: number; step: number; fade: number }
   | { kind: 'sparkle'; palette: string[]; target: Target; start: number; dur: number; rate: number; life: number; peak: number }
   | { kind: 'hold'; color: string; target: Target; start: number; dur: number; level: number; fadeIn?: number }
+  | { kind: 'rainbow'; target: Target; start: number; dur: number; period: number; level: number }
+  | { kind: 'randfill'; color: string; target: Target; start: number; step: number; fade: number }
 export interface EffectDef {
   desc: string
   dur: number
@@ -34,6 +36,21 @@ export const hexToRgb = (hex: string): Rgb => {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
 }
 const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
+/** h in 0..1, s/l in 0..1. Same conversion used by the firmware. */
+const hslToRgb = (h: number, s: number, l: number): Rgb => {
+  const hue = ((h % 1) + 1) % 1
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s
+  const p = 2 * l - q
+  const channel = (t: number) => {
+    const x = ((t % 1) + 1) % 1
+    if (x < 1 / 6) return p + (q - p) * 6 * x
+    if (x < 1 / 2) return q
+    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6
+    return p
+  }
+  return [channel(hue + 1 / 3) * 255, channel(hue) * 255, channel(hue - 1 / 3) * 255]
+}
 
 /** Heat colours: accent → orange → yellow, one per LED (same ramp as the firmware). */
 export const heatColor = (i: number): Rgb => (i < 6 ? mixRgb(hexToRgb('FF4F1A'), hexToRgb('FF8001'), i / 5) : mixRgb(hexToRgb('FF8001'), hexToRgb('FFE44C'), (i - 6) / 5))
@@ -96,7 +113,8 @@ export function renderLeds(ctx: RenderCtx): Rgb[] {
     }
   }
   if (!(def?.replaceBase && active)) {
-    for (let i = 0; i < LEDS; i++) if (i < ctx.heat && !hidden[i]) out[i] = heatColor(i).map((v) => (v / 255) * gain) as Rgb
+    const base = hexToRgb(ctx.module)
+    for (let i = 0; i < LEDS; i++) if (i < ctx.heat && !hidden[i]) out[i] = base.map((v) => (v / 255) * gain) as Rgb
   }
 
   // 2) layers
@@ -133,6 +151,27 @@ export function renderLeds(ctx: RenderCtx): Rgb[] {
           if (a > 0) add(i, colorOf(L.color, ctx, i), smooth(a))
           k++
         }
+      } else if (L.kind === 'rainbow') {
+        if (tt < L.start || tt >= L.start + L.dur) continue
+        for (let i = 0; i < LEDS; i++) {
+          if (!inTarget(L.target, i, ctx)) continue
+          const hue = i / LEDS + (tt - L.start) / L.period
+          add(i, hslToRgb(hue, 1, 0.55), L.level)
+        }
+      } else if (L.kind === 'randfill') {
+        if (tt < L.start) continue
+        const order = Array.from({ length: LEDS }, (_, i) => i)
+        for (let i = LEDS - 1; i > 0; i--) {
+          const j = hash(i + 13) % (i + 1)
+          const tmp = order[i]
+          order[i] = order[j]
+          order[j] = tmp
+        }
+        order.forEach((led, k) => {
+          if (!inTarget(L.target, led, ctx)) return
+          const a = Math.max(0, Math.min(1, (tt - L.start - k * L.step) / L.fade))
+          if (a > 0) add(led, colorOf(L.color, ctx, led), smooth(a))
+        })
       } else if (L.kind === 'sparkle') {
         if (tt < L.start || tt >= L.start + L.dur + L.life) continue
         const every = 1000 / L.rate

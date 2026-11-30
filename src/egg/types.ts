@@ -1,6 +1,6 @@
 /** The 4 buttons of the egg: yellow, blue, purple and the white "no entendí". */
 export type EggButton = 'circle' | 'triangle' | 'square' | 'help'
-export type EffectName = 'WAIT' | 'CONNECT' | 'PRESS' | 'TURN_N' | 'TURN_P' | 'OK' | 'CASI' | 'TEACH' | 'LEARNED' | 'LEVELUP' | 'HATCH' | 'FINAL'
+export type EffectName = 'WAIT' | 'CONNECT' | 'PRESS' | 'TURN_N' | 'TURN_P' | 'OK' | 'CASI' | 'TEACH' | 'LEARNED' | 'LEVELUP' | 'HATCH' | 'RAINBOW' | 'FINAL'
 
 export type EggSource = 'physical' | 'virtual'
 export type TransportKind = 'serial' | 'ble' | 'bridge' | 'virtual'

@@ -8,7 +8,7 @@ import { errorMessage } from '../egg/transport'
 import type { TransportKind } from '../egg/types'
 import { SkyHills } from '../art/SkyHills'
 
-const QUICK = ['PING', 'HELLO?', 'VER', 'ST', 'MODE:GAME', 'MODE:TEST', 'INP:0', 'INP:1', 'P:0', 'P:1', 'H:6', 'C:FF8001', 'FX:OK', 'FX:IDLE', 'RST']
+const QUICK = ['PING', 'HELLO?', 'VER', 'ST', 'MODE:GAME', 'MODE:TEST', 'INP:0', 'INP:1', 'P:0', 'P:1', 'H:6', 'C:FF8001', 'FX:OK', 'FX:RAINBOW', 'FX:IDLE', 'RST']
 
 function time(at: number) {
   return new Date(at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })

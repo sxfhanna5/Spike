@@ -84,22 +84,22 @@ El puente recibe y envía texto por WebSocket; puede mandar una línea por mensa
 - Máximo **10 comandos por segundo** y mínimo **100 ms** entre comandos (cola FIFO).
 - No se repite `H:n` si el valor no cambió.
 - No se repite `C:RRGGBB` si el color no cambió.
-- Los efectos de un acierto se ordenan: `H:<nuevo>` y luego `FX:OK`.
-- En `LEARNED`: `FX:LEARNED` y luego `H:<nuevo>`.
-- En `LEVELUP`: `C:<color>` y luego `FX:LEVELUP`.
-- Al recibir `FXEND:LEVELUP`: `H:0` y el color del módulo siguiente.
-- El primer módulo usa `HATCH`; al recibir `FXEND:HATCH`: `H:0`.
+- Un acierto normal usa `FX:RAINBOW`; el Modo maestro terminado usa `FX:LEARNED` y luego `H:<nuevo>`.
+- En `hatch` se usa `FX:HATCH`; al salir de esa pantalla la app manda `FX:IDLE`.
+- Al cambiar de pantalla: `FX:IDLE` (cancela efectos retenidos) y después el `C:`/`H:` del nuevo estado.
 - Al pausar o salir: `FX:IDLE` e `INP:0`. Al reanudar: `INP:1` y el `H:` actual.
-- El calor solo sube dentro de un módulo y vuelve a 0 al empezar el siguiente.
+- `FX:IDLE` también desbloquea un `HATCH` retenido en el firmware.
 
-### Calor
+### Anillo base (H + C)
 
-`calor = round(retos_completados_del_módulo / total_retos_módulo × 12)`
+La app calcula el anillo según la pantalla; el firmware solo lo pinta.
 
-- Un reto cuenta al acertar o al terminar el Modo maestro.
-- `H:0` al empezar un módulo.
-- `H:12` al completar el módulo; después de `FXEND:HATCH` o `FXEND:LEVELUP` vuelve a 0.
-- No hay `H:` hacia atrás dentro del mismo módulo.
+- **Mapa:** `H = round(retos_completados_del_módulo / total_retos_módulo × 12)` y `C` = color del módulo. Es la barra de progreso circular.
+- **Reto (`sign`/`guess`/`write`):** `H:12` y `C` = color del turno activo (padre `#45C1FF`, niño `#FF8001`).
+- **Modo maestro:** `H:12` y `C` = lila `#E7B3FF`.
+- **Otras pantallas:** `H:0` con el color del módulo.
+- Un reto cuenta al acertar o al terminar el Modo maestro. El progreso no baja dentro del módulo.
+- Al completar el módulo el mapa avanza al siguiente y el progreso vuelve a 0.
 
 ### Botones
 
@@ -113,7 +113,7 @@ El puente recibe y envía texto por WebSocket; puede mandar una línea por mensa
 
 ## 4. Efectos
 
-Se superponen al calor y, al terminar, el anillo vuelve al calor. Catálogo único: `src/egg/effects.json`.
+Se superponen al anillo base y, al terminar, el anillo vuelve a `H:`/`C:`. Catálogo único: `src/egg/effects.json`.
 
 | Efecto | Cuándo | Qué hace |
 | --- | --- | --- |
@@ -122,12 +122,13 @@ Se superponen al calor y, al terminar, el anillo vuelve al calor. Catálogo úni
 | `PRESS` | Al pulsar un botón | Destello corto de todos los LEDs al 30 % |
 | `TURN_N` | Empieza el turno del niño | Dos pulsos suaves naranja |
 | `TURN_P` | Empieza el turno del padre | Dos pulsos suaves azules |
-| `OK` | Acierto | LEDs nuevos de uno en uno en naranja cálido, con destello dorado |
-| `CASI` | «¡Casi!» | Respiración lenta azul claro sobre el calor; el calor no baja y no hay rojo |
-| `TEACH` | Modo maestro | Pulso lila lento |
+| `OK` | Acierto (legado) | LEDs nuevos de uno en uno en naranja cálido, con destello dorado |
+| `CASI` | «¡Casi!» | Respiración lenta azul claro; el anillo base no baja y no hay rojo |
+| `TEACH` | Modo maestro (legado) | Pulso lila lento |
 | `LEARNED` | Fin del Modo maestro | Doble pulso: lila y luego dorado |
-| `LEVELUP` | Pasar de nivel | Llena los 12 LEDs con el color del módulo, 3 pulsos y chispas |
-| `HATCH` | Eclosión | Latido que se acelera, destello blanco, chispas y calor fijo |
+| `LEVELUP` | Pasar de nivel (legado) | Llena los 12 LEDs con el color del módulo, 3 pulsos y chispas |
+| `RAINBOW` | Acierto o nivel completado | Arcoíris girando alrededor del anillo |
+| `HATCH` | Eclosión | Relleno aleatorio progresivo de los 12 LEDs, chispas y retención final |
 | `FINAL` | Al terminar todo | Chispas con los colores de los 5 módulos |
 
 Colores de rol y módulo: niño `#FF8001` · padre `#45C1FF` · Modo maestro `#E7B3FF` · dorado `#FFD34D` · azul claro `#9FD8FF` · cálido `#FFB46B`.
@@ -139,7 +140,7 @@ Colores de rol y módulo: niño `#FF8001` · padre `#45C1FF` · Modo maestro `#E
 - `src/egg/BleTransport.ts`: BLE NUS.
 - `src/egg/BridgeTransport.ts`: WebSocket para SPP.
 - `src/egg/HardwareEgg.ts`: protocolo, cola, handshake, heartbeat, botones y `FXEND`.
-- `src/egg/EggDirector.ts`: traduce estados del juego a comandos y ordena calor/efectos.
+- `src/egg/EggDirector.ts`: traduce estados del juego al anillo base (progreso/turno) y dispara los efectos.
 - `src/egg/manager.ts`: elige transporte y conserva la interfaz `EggDevice`.
 - `src/egg/VirtualEgg.ts`: simulador; se conserva para demostración (`?demo=1`).
 
@@ -152,7 +153,7 @@ En **Perfil**, mantén pulsado el avatar/logo durante **1,2 s**. La pantalla de 
 - Elegir transporte (incluido el simulador).
 - Conectar y desconectar.
 - Cambiar la URL del puente SPP.
-- Enviar comandos manuales y comandos rápidos (`PING`, `HELLO?`, `ST`, `INP:0/1`, `H:6`, `C:FF8001`, `FX:OK`, `FX:IDLE`, `MODE:TEST`…).
+- Enviar comandos manuales y comandos rápidos (`PING`, `HELLO?`, `ST`, `INP:0/1`, `H:6`, `C:FF8001`, `FX:OK`, `FX:RAINBOW`, `FX:IDLE`, `MODE:TEST`…).
 - Ver el registro de líneas enviadas/recibidas y los errores.
 
 ## 6. Firmware

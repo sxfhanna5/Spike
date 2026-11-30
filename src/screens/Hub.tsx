@@ -8,6 +8,9 @@ import { activeCasilla } from '../game/engine'
 import { Bar, Btn, ConnDot, CountUp, ModuleBadge, ProfileFace, Screen, Spike } from '../components/ui'
 import { Badge, Icon, type IconName } from '../components/glyphs'
 import { EggBox } from '../components/EggBox'
+import { TransportPicker } from '../components/TransportPicker'
+import { egg } from '../egg'
+import { useConnectFlow } from './Entry'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 function Card({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
@@ -233,6 +236,8 @@ export function Profile() {
   const m = moduleOf(activeCasilla(s.done))
   const [editing, setEditing] = useState(false)
   const [pw, setPw] = useState('')
+  const [showPicker, setShowPicker] = useState(false)
+  const eggFlow = useConnectFlow()
   const debugTimer = useRef<number | null>(null)
   const startDebugPress = () => {
     if (debugTimer.current) window.clearTimeout(debugTimer.current)
@@ -325,17 +330,42 @@ export function Profile() {
                 type="button"
                 onClick={() => {
                   if (s.connected) {
-                    void egg.disconnect()
+                    void egg.disconnect().catch(() => {})
+                    dispatch({ type: 'EGG_CONNECTION', connected: false })
                   } else {
-                    dispatch({ type: 'GOTO', screen: 'connect' })
+                    setShowPicker((open) => !open)
                   }
                 }}
                 className="btn3d inline-flex min-h-12 items-center rounded-full px-5 font-display text-[16px] font-semibold"
                 style={{ '--bg': s.connected ? '#FFF0EC' : '#45C1FF', '--edge': s.connected ? '#D96500' : '#1C72B8', '--fg': s.connected ? '#B3341F' : '#fff' } as React.CSSProperties}
               >
-                {s.connected ? 'Desconectar' : 'Conectar'}
+                {s.connected ? 'Desconectar' : showPicker ? 'Cerrar' : 'Conectar'}
               </button>
             </div>
+            {!s.connected && showPicker && (
+              <div className="mt-3 rounded-[20px] bg-[#F7F9FC] p-3">
+                <TransportPicker value={eggFlow.kind} onChange={eggFlow.setKind} />
+                {eggFlow.state === 'searching' ? (
+                  <div className="mt-3 flex h-[52px] items-center justify-center gap-2" aria-live="polite">
+                    {[0, 1, 2].map((k) => (
+                      <span key={k} className="dot-bounce size-3 rounded-full bg-[#FF8001]" style={{ animationDelay: `${k * 140}ms` }} />
+                    ))}
+                    <span className="ml-1 font-sans text-[14px] font-bold text-ink2">Buscando…</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void eggFlow.start()}
+                    className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#45C1FF] font-display text-[16px] font-semibold text-white shadow-[0_4px_0_#1C72B8] active:translate-y-0.5 active:shadow-[0_2px_0_#1C72B8]"
+                  >
+                    <Icon name={eggFlow.kind === 'ble' ? 'bluetooth' : 'download'} size={20} />
+                    Conectar huevo
+                  </button>
+                )}
+                {eggFlow.error && <p className="mt-2 text-center font-sans text-[13px] font-bold text-[#B3341F]">{eggFlow.error}</p>}
+                <p className="mt-2 text-center font-sans text-[12px] leading-4 font-semibold text-ink2">El huevo es opcional: también puedes jugar sin él.</p>
+              </div>
+            )}
           </section>
 
           <Btn icon="exit" onClick={() => void logout()}>Cerrar sesión</Btn>

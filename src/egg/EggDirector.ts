@@ -1,29 +1,46 @@
-import { MODULES, moduleOf, type ModuleId } from '../game/data'
-import { activeCasilla, boxControls, heatFor, isPaused, isPlay, type GameState, type ResponseSource } from '../game/engine'
+import { MODULES, TOTAL_CASILLAS, moduleOf, type ModuleId } from '../game/data'
+import { activeCasilla, boxControls, isPaused, isPlay, type GameState, type ResponseSource } from '../game/engine'
 import type { EggButton, EggDevice } from './types'
 
-const nextModuleColor = (level: ModuleId) => (level < 5 ? MODULES[(level + 1) as ModuleId].color : MODULES[level].color)
+const ROLE_COLOR = { papa: '#45C1FF', nino: '#FF8001' } as const
+const MASTER_COLOR = '#E7B3FF'
 
-export const eggColorFor = (s: GameState) => {
-  const module = s.inLevel || s.fx.mode === 'hatch' || s.fx.mode === 'levelup' ? s.level : moduleOf(activeCasilla(s.done)).id
-  return MODULES[module].color
+const moduleOfState = (s: GameState): ModuleId => moduleOf(activeCasilla(s.done)).id
+const moduleColorFor = (s: GameState) => MODULES[moduleOfState(s)].color
+
+/** Circular progress of the current module, 0..12 LEDs. Only shown while the map is visible. */
+export const moduleProgressLeds = (done: number) => {
+  if (done >= TOTAL_CASILLAS) return 12
+  const m = moduleOf(activeCasilla(done))
+  const completed = Math.max(0, Math.min(m.challenges.length, done - m.first + 1))
+  return Math.round((completed / m.challenges.length) * 12)
 }
 
-const turnKeyOf = (s: GameState) =>
-  s.intro?.kind === 'turn'
-    ? `${s.intro.who}|${s.idx}|${s.screen}|${s.write.stage}|${s.teacherPhase}|${s.teacherLoops}`
-    : ''
+/**
+ * Base ring for the current screen:
+ * - map: progress bar of the current module (0..12)
+ * - reto: all 12 LEDs in the active turn colour (parent blue / child orange)
+ * - Modo maestro: all 12 LEDs in light purple
+ * - other screens: off
+ */
+export const eggRingFor = (s: GameState) => {
+  if (s.screen === 'map') return { heat: moduleProgressLeds(s.done), color: moduleColorFor(s) }
+  if (s.screen === 'sign' || s.screen === 'guess' || s.screen === 'write') {
+    return { heat: 12, color: ROLE_COLOR[s.facing] }
+  }
+  if (s.screen === 'master') return { heat: 12, color: MASTER_COLOR }
+  return { heat: 0, color: moduleColorFor(s) }
+}
 
 /**
- * Turns game-state transitions into egg commands. It owns the order that the box expects:
- * heat before OK, LEARNED before heat, colour before LEVELUP, and INP/FX:IDLE around pauses.
+ * Turns game-state transitions into egg commands. The base ring is always the last
+ * H:/C: pair sent; transient effects (celebrations, hatch, pause) are layered on top.
  */
 export class EggDirector {
   private offs: Array<() => void> = []
   private last: GameState | null = null
   private lastColor = ''
   private lastHeat = -1
-  private lastTurnKey = ''
   private lastInput: boolean | null = null
   private lastPaused = false
 
@@ -56,86 +73,61 @@ export class EggDirector {
         this.egg.setInput?.(false)
       }
       this.lastInput = null
-      this.lastTurnKey = ''
       this.lastPaused = isPaused(s)
       return
     }
 
-    let color = eggColorFor(s)
-    const heat = heatFor(s.done)
+    const base = eggRingFor(s)
     const paused = isPaused(s)
 
     if (!wasConnected) {
-      this.lastColor = color
-      this.lastHeat = heat
-      this.lastTurnKey = turnKeyOf(s)
+      this.lastColor = base.color
+      this.lastHeat = base.heat
       this.lastInput = null
       this.lastPaused = paused
-      this.egg.setColor(color)
-      this.egg.setHeat(heat)
+      this.egg.setColor(base.color)
+      this.egg.setHeat(base.heat)
       this.egg.play('CONNECT')
       return
     }
 
-    const turnKey = turnKeyOf(s)
     const screenChanged = s.screen !== previous?.screen
     const fxChanged = s.fx.key !== previous?.fx.key
-    const eventChanged = screenChanged || fxChanged
 
-    if (turnKey && turnKey !== this.lastTurnKey) {
-      this.egg.setInput?.(false)
-      this.egg.play(s.intro?.who === 'nino' ? 'TURN_N' : 'TURN_P')
-    } else if (!turnKey && this.lastTurnKey) {
-      this.egg.setInput?.(true)
-      this.egg.setHeat(heat)
-      this.lastHeat = heat
-    }
-    this.lastTurnKey = turnKey
+    // Leaving a screen clears any held effect (e.g. HATCH) before applying the new base.
+    if (screenChanged) this.egg.stopEffect?.()
 
-    if (eventChanged) {
+    if (screenChanged || fxChanged) {
       if (s.screen === 'good') {
-        if (s.teacherPhase === 'learned') {
-          this.egg.play('LEARNED')
-          this.egg.setHeat(heat)
-        } else {
-          this.egg.setHeat(heat)
-          this.egg.play('OK')
-        }
-        this.lastHeat = heat
+        if (s.teacherPhase === 'learned') this.egg.play('LEARNED')
+        else this.egg.play('RAINBOW')
       } else if (s.screen === 'almost') {
         this.egg.play('CASI')
-      } else if (s.screen === 'master') {
-        this.egg.play('TEACH')
       } else if (s.screen === 'hatch') {
-        this.egg.setHeat(heat)
         this.egg.play('HATCH')
-        this.lastHeat = heat
       } else if (s.screen === 'map' && s.fx.mode === 'levelup') {
-        color = nextModuleColor(s.level)
-        this.egg.setColor(color)
-        this.lastColor = color
-        this.egg.play('LEVELUP')
+        this.egg.play('RAINBOW')
       } else if (s.screen === 'map' && s.fx.mode === 'final') {
         this.egg.play('FINAL')
       }
     }
 
-    if (color !== this.lastColor) {
-      this.egg.setColor(color)
-      this.lastColor = color
+    if (base.color !== this.lastColor) {
+      this.egg.setColor(base.color)
+      this.lastColor = base.color
     }
 
-    if (heat !== this.lastHeat && s.screen !== 'good' && s.screen !== 'hatch') {
-      this.egg.setHeat(heat)
-      this.lastHeat = heat
+    if (base.heat !== this.lastHeat) {
+      this.egg.setHeat(base.heat)
+      this.lastHeat = base.heat
     }
 
     if (paused && !this.lastPaused) {
       this.egg.stopEffect?.()
       this.egg.setInput?.(false)
     } else if (!paused && this.lastPaused) {
-      this.egg.setHeat(heat)
-      this.lastHeat = heat
+      this.egg.setHeat(base.heat)
+      this.lastHeat = base.heat
     }
     this.lastPaused = paused
 
@@ -149,15 +141,12 @@ export class EggDirector {
 
   private onEffectEnd(effect: string) {
     if (!this.last?.connected) return
-    if (effect === 'LEVELUP') {
-      const color = nextModuleColor(this.last.level)
-      this.egg.setColor(color)
-      this.egg.setHeat(0)
-      this.lastColor = color
-      this.lastHeat = 0
-    } else if (effect === 'HATCH') {
-      this.egg.setHeat(0)
-      this.lastHeat = 0
+    if (effect === 'HATCH') {
+      const base = eggRingFor(this.last)
+      this.egg.setColor(base.color)
+      this.egg.setHeat(base.heat)
+      this.lastColor = base.color
+      this.lastHeat = base.heat
     }
   }
 }

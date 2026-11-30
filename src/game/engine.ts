@@ -328,8 +328,8 @@ export const signer = (r: Round): Person => ROUND_INFO[r].signer
 export const inApp = (s: GameState) => !ENTRY_SCREENS.includes(s.screen)
 export const isPlay = (s: GameState) => PLAY_SCREENS.includes(s.screen)
 /** Paused = exit sheet open, or the egg is disconnected during an active reto. */
-export const isPaused = (s: GameState) => s.overlay === 'exit' || (!s.connected && isPlay(s))
-export const disconnectedSheet = (s: GameState) => !s.connected && isPlay(s) && s.link !== 'searching'
+export const isPaused = (s: GameState) => s.overlay === 'exit'
+export const disconnectedSheet = (_s: GameState) => false
 const uniq = (a: string[], x: string) => (a.includes(x) ? a : [...a, x])
 
 const addLog = (
@@ -461,7 +461,7 @@ const afterConnect = (s: GameState): GameState => ({ ...s, screen: 'map', link: 
 export function reducer(s: GameState, a: Action): GameState {
   switch (a.type) {
     case 'LOADER_DONE':
-      return s.screen === 'loader' ? { ...s, screen: s.session && s.account ? (s.done > 0 ? 'map' : 'connect') : 'welcome' } : s
+      return s.screen === 'loader' ? { ...s, screen: s.session && s.account ? (s.tutorialDone || s.done > 0 ? 'map' : 'connect') : 'welcome' } : s
     case 'GOTO':
       return { ...s, screen: a.screen, overlay: null, authError: null, intro: null }
     case 'NAV':
@@ -499,7 +499,7 @@ export function reducer(s: GameState, a: Action): GameState {
       const targetCasilla = s.inLevel ? s.casilla : activeCasilla(done)
       const targetLevel = s.inLevel ? s.level : (moduleOf(targetCasilla).id as ModuleId)
       const nextScreen = (s.screen === 'tutorialKid' || s.screen === 'tutorialParent' || s.screen === 'login' || s.screen === 'welcome' || s.screen === 'loader')
-        ? (a.progress.tutorialDone || done > 0 ? (s.connected ? 'map' : 'connect') : s.screen)
+        ? (a.progress.tutorialDone || done > 0 ? 'map' : s.screen)
         : s.screen
       return {
         ...s,
