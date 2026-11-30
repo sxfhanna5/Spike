@@ -1,6 +1,6 @@
 {
-  "_doc": "Light effects of the egg, defined once. The simulator (VirtualEgg) and the firmware (tools/gen-firmware.mjs → firmware/spike_egg/effects.h) both read this file. Times are in ms, intensities 0..1 (1 = max ring brightness, 100/255). Colours: #RRGGBB, $module (colour sent with C:) or 'heat' (the warm colour of each heat LED). No effect moves light around the ring and none flashes more than 3 times per second.",
-  "limits": { "leds": 12, "maxBrightness": 100, "maxFlashesPerSecond": 3 },
+  "_doc": "Light effects of the egg, defined once. The simulator (VirtualEgg) and the firmware (tools/gen-firmware.mjs → firmware/spike_egg/effects.h) both read this file. Times are in ms, intensities 0..1 (1 = max ring brightness, 60/255). Colours: #RRGGBB, $module (colour sent with C:) or 'heat' (the warm colour of each heat LED). No effect moves light around the ring and none flashes more than 3 times per second.",
+  "limits": { "leds": 12, "maxBrightness": 60, "maxFlashesPerSecond": 3 },
   "effects": {
     "WAIT": {
       "desc": "Sin conexión: respiración lenta en azul claro.",

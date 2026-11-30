@@ -208,8 +208,9 @@ static void handleLine(String line) {
 
 class RxCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* c) override {
-    std::string v = c->getValue();
-    for (char ch : v) {
+    auto v = c->getValue();
+    for (size_t i = 0; i < v.length(); i++) {
+      char ch = (char)v[i];
       if (ch == '\n') { handleLine(rxLine); rxLine = ""; }
       else if (rxLine.length() < 32) rxLine += ch;
     }

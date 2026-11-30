@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { useGame } from '../game/context'
 import { SkyHills } from '../art/SkyHills'
 import { Btn, ProfileFace, Screen, Spike, usePausedTimeout } from '../components/ui'
 import { Icon } from '../components/glyphs'
-import { egg, virtualEgg } from '../egg'
+import { egg, eggManager, transportOptions, virtualEgg, isBluetoothSupported, type TransportKind } from '../egg'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { getUserStorageKey } from '../game/engine'
+import { errorMessage } from '../egg/transport'
 
 /* ============================== shared bits ============================== */
 
@@ -434,71 +435,120 @@ export function Register() {
 
 /* ============================== S5 · Conectar huevo ============================== */
 
-/** Starts the link with the egg (simulator or Bluetooth, through the EggDevice interface). Shared with the disconnected sheet. */
+/** Starts the link with the egg (USB, BLE, bridge or simulator). Shared with the disconnected sheet. */
 export function useConnectFlow() {
   const { s, dispatch } = useGame()
+  const [kind, setKindState] = useState<TransportKind>(eggManager.activeKind)
+  const [error, setError] = useState('')
   const state: 'idle' | 'searching' | 'connected' | 'error' = s.connected ? 'connected' : s.link === 'searching' ? 'searching' : s.link === 'error' ? 'error' : 'idle'
+  const setKind = (next: TransportKind) => {
+    eggManager.setKind(next)
+    setKindState(next)
+    setError('')
+  }
   const start = () => {
     if (s.link === 'searching') return
-    virtualEgg.failNext = s.simFail && !s.failedOnce
+    const option = transportOptions().find((item) => item.kind === kind)
+    if (!option?.supported) {
+      setError(option?.reason ?? 'Este transporte no está disponible en este navegador.')
+      return
+    }
+    setError('')
+    virtualEgg.failNext = kind === 'virtual' && s.simFail && !s.failedOnce
     dispatch({ type: 'CONNECT_START' })
-    egg.connect().catch(() => dispatch({ type: 'CONNECT_FAIL' }))
+
+    let timedOut = false
+    const globalTimeout = window.setTimeout(() => {
+      timedOut = true
+      setError('El huevo no respondió en el tiempo límite. Reinicia la caja e intenta otra vez.')
+      dispatch({ type: 'CONNECT_FAIL' })
+      egg.disconnect().catch(() => {})
+    }, 30000)
+
+    egg.connect().then(() => {
+      window.clearTimeout(globalTimeout)
+    }).catch((reason) => {
+      window.clearTimeout(globalTimeout)
+      if (timedOut) return
+      setError(errorMessage(reason))
+      dispatch({ type: 'CONNECT_FAIL' })
+    })
   }
-  return { state, start }
+  useEffect(() => {
+    if (s.link !== 'searching') return
+    const timer = window.setTimeout(() => {
+      if (s.link === 'searching') {
+        setError('El huevo no respondió. Reinicia la caja e intenta otra vez.')
+        dispatch({ type: 'CONNECT_FAIL' })
+        egg.disconnect().catch(() => {})
+      }
+    }, 30000)
+    return () => window.clearTimeout(timer)
+  }, [s.link, dispatch])
+
+  return { state, start, kind, setKind, error }
 }
 
-/** Big Spike-egg that trembles, lights up with a soft blue elevation shadow, or goes dark. */
-export function BigEgg({ state, size = 220, blue }: { state: 'idle' | 'searching' | 'connected' | 'error'; size?: number; blue?: boolean }) {
+/** Big Spike-egg that trembles, looks grey when waiting, and lights up when connected (without blue glow). */
+export function BigEgg({ state, size = 220 }: { state: 'idle' | 'searching' | 'connected' | 'error'; size?: number; blue?: boolean }) {
   const lit = state === 'connected'
-  const off = state === 'error' || blue
   return (
     <div className="relative grid place-items-center" style={{ width: size, height: size * 1.1 }}>
-      {/* Subtle ambient light: soft blue diffuse shadow when connected, no intense orange glow */}
-      <div
-        className="absolute inset-[8%] rounded-full blur-xl transition-all duration-500"
-        style={{
-          background: lit
-            ? 'radial-gradient(circle, rgba(69, 193, 255, 0.3) 0%, rgba(69, 193, 255, 0) 70%)'
-            : blue
-              ? '#45C1FF'
-              : '#FF8001',
-          opacity: lit ? 0.6 : blue ? 0.45 : 0,
-        }}
-      />
+      {lit && (
+        <div
+          className="absolute inset-[8%] rounded-full blur-xl transition-all duration-500"
+          style={{
+            background: 'radial-gradient(circle, rgba(255, 128, 1, 0.25) 0%, rgba(255, 128, 1, 0) 70%)',
+            opacity: 0.6,
+          }}
+        />
+      )}
       <div
         className={`relative transition-[filter] duration-500 ${state === 'searching' ? 'egg-tremble' : ''}`}
         style={{
-          filter: off
-            ? 'grayscale(1) brightness(.78)'
-            : lit
-              ? 'drop-shadow(0 14px 22px rgba(28, 114, 184, 0.22))'
-              : 'grayscale(.45) brightness(1.04)',
+          filter: lit
+            ? 'drop-shadow(0 14px 22px rgba(255, 128, 1, 0.22))'
+            : 'grayscale(1) brightness(0.92) contrast(0.95)',
         }}
       >
         <Spike stage={1} mood={lit ? 'happy' : 'calm'} size={size} animate={state !== 'searching'} />
       </div>
-      {blue && (
-        <div
-          className="absolute inset-0 rounded-full mix-blend-multiply"
-          style={{ background: 'radial-gradient(circle at 50% 56%, rgba(69,193,255,.5), transparent 62%)' }}
-        />
-      )}
     </div>
   )
 }
 
 export function Connect() {
   const { s, dispatch } = useGame()
-  const { state, start } = useConnectFlow()
+  const { state, start, error } = useConnectFlow()
+  const isSupported = isBluetoothSupported()
   usePausedTimeout(() => dispatch({ type: 'CONNECT_NEXT' }), 1500, state === 'connected')
+  
+  const defaultSubtitle = 'Enciende el huevo y pulsa conectar. Se abrirá la lista de Bluetooth.'
   const copy = {
-    idle: { t: 'Conecta el huevo', d: 'Enciéndelo y ponlo cerca del celular.' },
-    searching: { t: 'Buscando…', d: 'El huevo tiembla cuando te encuentra.' },
+    idle: { t: 'Conecta el huevo', d: defaultSubtitle },
+    searching: { t: 'Buscando…', d: defaultSubtitle },
     connected: { t: '¡Conectado!', d: 'Spike despierta. Vamos…' },
-    error: { t: 'No lo encontramos', d: 'Acércalo y vuelve a intentar.' },
+    error: { t: 'No lo encontramos', d: error || defaultSubtitle },
   }[state]
 
   const userName = s.account?.name || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screen') === 'connect' ? 'Sebas' : null)
+
+  const debugTimer = useRef<number | null>(null)
+  const startDebugPress = () => {
+    if (debugTimer.current) window.clearTimeout(debugTimer.current)
+    debugTimer.current = window.setTimeout(() => dispatch({ type: 'GOTO', screen: 'debug' }), 1200)
+  }
+  const cancelDebugPress = () => {
+    if (debugTimer.current) window.clearTimeout(debugTimer.current)
+    debugTimer.current = null
+  }
+  const debugPressProps = {
+    onPointerDown: startDebugPress,
+    onPointerUp: cancelDebugPress,
+    onPointerLeave: cancelDebugPress,
+    onPointerCancel: cancelDebugPress,
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+  }
 
   return (
     <SkyScreen>
@@ -518,7 +568,7 @@ export function Connect() {
         </button>
         {userName && (
           <span className="flex items-center rounded-full bg-white/90 py-1.5 pr-4 pl-1.5 font-display text-[16px] font-semibold shadow-[0_3px_8px_rgba(0,0,0,.1)]">
-            <span className="mr-2 inline-grid size-8 place-items-center align-middle overflow-hidden">
+            <span className="mr-2 inline-grid size-8 place-items-center align-middle overflow-hidden" {...debugPressProps}>
               <ProfileFace size={32} />
             </span>
             {userName}
@@ -535,12 +585,29 @@ export function Connect() {
         }}
       >
         <div className="my-auto mx-auto flex w-full max-w-[340px] flex-col items-center">
-          <BigEgg state={state} size={265} />
-          <div className="card mt-4 flex w-full flex-col items-center gap-1.5 px-6 pt-5 pb-6 text-center" aria-live="polite">
+          <BigEgg state={state} size={250} />
+          <div className="card mt-4 flex w-full flex-col items-center gap-2 px-6 pt-5 pb-6 text-center" aria-live="polite">
             <h1 className="font-display text-[28px] leading-8 font-semibold text-ink">{copy.t}</h1>
-            <p className="min-h-6 text-center font-sans text-[16px] leading-6 font-semibold text-ink2">{copy.d}</p>
-            <div className="mt-4 w-full">
-              {state === 'idle' && <Btn icon="bluetooth" onClick={start}>Conectar huevo</Btn>}
+            <p className="min-h-6 text-center font-sans text-[15px] sm:text-[16px] leading-5 sm:leading-6 font-semibold text-ink2">{copy.d}</p>
+
+            <div className="mt-4 flex w-full flex-col gap-2">
+              {state === 'idle' && (
+                <>
+                  <Btn icon="bluetooth" onClick={start} disabled={!isSupported}>Conectar huevo</Btn>
+                  {!isSupported && (
+                    <p className="mt-1 text-center font-sans text-[13px] font-bold text-[#B3341F] leading-4">
+                      Este navegador no permite Bluetooth. Abre la app en Chrome para Android.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
+                    className="font-sans text-[15px] font-bold text-[#FF8001] hover:underline pt-2 cursor-pointer"
+                  >
+                    Jugar sin huevo (Saltar)
+                  </button>
+                </>
+              )}
               {state === 'searching' && (
                 <div className="flex h-[60px] items-center justify-center gap-2" aria-hidden>
                   {[0, 1, 2].map((k) => (
@@ -558,7 +625,23 @@ export function Connect() {
                   <span>Listo</span>
                 </div>
               )}
-              {state === 'error' && <Btn icon="refresh" onClick={start}>Reintentar</Btn>}
+              {state === 'error' && (
+                <>
+                  <Btn icon="bluetooth" onClick={start} disabled={!isSupported}>Reintentar</Btn>
+                  {!isSupported && (
+                    <p className="mt-1 text-center font-sans text-[13px] font-bold text-[#B3341F] leading-4">
+                      Este navegador no permite Bluetooth. Abre la app en Chrome para Android.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
+                    className="font-sans text-[15px] font-bold text-[#FF8001] hover:underline pt-2 cursor-pointer"
+                  >
+                    Continuar sin huevo
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

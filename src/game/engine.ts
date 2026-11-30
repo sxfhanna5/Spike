@@ -4,7 +4,7 @@ import { MODULES, OPTION_META, PERSON_LABEL, ROUND_INFO, TOTAL_CASILLAS, moduleO
 
 export type Screen =
   | 'loader' | 'welcome' | 'login' | 'register' | 'connect' | 'tutorialKid' | 'tutorialParent'
-  | 'map' | 'album' | 'profile' | 'investigator'
+  | 'map' | 'album' | 'profile' | 'investigator' | 'debug'
   | 'sign' | 'guess' | 'good' | 'almost' | 'master' | 'write' | 'hatch'
 export type Overlay = 'tutorials' | 'reto' | 'module' | 'exit' | null
 
@@ -16,6 +16,7 @@ export interface Intro { kind: 'level' | 'turn' | 'teacher'; who: Person; arrow:
 export type TeacherPhase = 'show' | 'retry' | 'learned'
 /** wrong = picked or wrote something else · help = pressed «?» (did not understand). */
 export type ErrorKind = 'wrong' | 'help'
+export type ResponseSource = 'physical' | 'virtual' | 'touch'
 export type FxMode = 'none' | 'teacher' | 'hatch' | 'levelup' | 'final'
 export interface Fx { mode: FxMode; key: number }
 export interface Account { id?: string; name: string; email: string; password?: string }
@@ -31,6 +32,7 @@ export interface LogRow {
   correcto: 'Sí' | 'No' | '—'
   intento: number
   calor: number
+  origen?: ResponseSource
 }
 
 export interface GameState {
@@ -75,7 +77,7 @@ export interface GameState {
   days: string[]
   replay: string[]
   learned: Partial<Record<ModuleId, string[]>>
-  write: { stage: 'sign' | 'write'; typed: string[]; letter: number }
+  write: { stage: 'sign' | 'write'; typed: string[]; letter: number; source?: ResponseSource }
   log: LogRow[]
   fx: Fx
   tutorialMode?: 'initial' | 'standalone'
@@ -99,8 +101,8 @@ export type Action =
   | { type: 'TUTORIAL_PARENT_DONE' }
   | { type: 'OPEN_RETO'; casilla: number } | { type: 'OPEN_MODULE'; module: ModuleId } | { type: 'PLAY' } | { type: 'RESTART' } | { type: 'EXIT_TO_MAP' }
   | { type: 'MAP_ANIM_DONE' } | { type: 'HATCH_CONTINUE' } | { type: 'PLAY_CASILLA'; casilla: number } | { type: 'TICK'; seconds: number }
-  | { type: 'SIGN_DONE' } | { type: 'INTRO_DONE' } | { type: 'COLOR'; index: number } | { type: 'HELP' } | { type: 'CHECK' }
-  | { type: 'AUTO_NEXT' } | { type: 'TEACHER_NEXT' } | { type: 'TYPE'; letter: string } | { type: 'ERASE' } | { type: 'SET_TYPED'; typed: string[] }
+  | { type: 'SIGN_DONE' } | { type: 'INTRO_DONE' } | { type: 'COLOR'; index: number; source?: ResponseSource } | { type: 'HELP'; source?: ResponseSource } | { type: 'CHECK' }
+  | { type: 'AUTO_NEXT' } | { type: 'TEACHER_NEXT' } | { type: 'TYPE'; letter: string; source?: ResponseSource } | { type: 'ERASE' } | { type: 'SET_TYPED'; typed: string[] }
   | { type: 'LETTER_STEP'; dir: 1 | -1 }
   | { type: 'TOGGLE_KEYBOARD' } | { type: 'TOGGLE_SIMFAIL' } | { type: 'RESET' }
 
@@ -330,7 +332,13 @@ export const isPaused = (s: GameState) => s.overlay === 'exit' || (!s.connected 
 export const disconnectedSheet = (s: GameState) => !s.connected && isPlay(s) && s.link !== 'searching'
 const uniq = (a: string[], x: string) => (a.includes(x) ? a : [...a, x])
 
-const addLog = (s: GameState, actor: Person, action: string, ok: LogRow['correcto'] = '—'): GameState => ({
+const addLog = (
+  s: GameState,
+  actor: Person,
+  action: string,
+  ok: LogRow['correcto'] = '—',
+  origen: ResponseSource = 'touch',
+): GameState => ({
   ...s,
   log: [
     ...s.log,
@@ -345,6 +353,7 @@ const addLog = (s: GameState, actor: Person, action: string, ok: LogRow['correct
       correcto: ok,
       intento: s.teacherLoops + 1,
       calor: lit(s.heat),
+      origen,
     },
   ],
 })
@@ -592,7 +601,7 @@ export function reducer(s: GameState, a: Action): GameState {
       if (isPaused(s) || !['sign', 'write'].includes(s.screen) || (s.screen === 'write' && s.write.stage !== 'sign')) return s
       const c = current(s)
       const logged = addLog(s, signer(c.round), s.level === 5 ? 'Deletrea' : 'Hace la seña')
-      const next: GameState = s.screen === 'write' ? { ...logged, write: { ...s.write, stage: 'write', typed: [] } } : { ...logged, screen: 'guess' }
+      const next: GameState = s.screen === 'write' ? { ...logged, write: { ...s.write, stage: 'write', typed: [], source: undefined } } : { ...logged, screen: 'guess' }
       return face(next, interpreter(c.round))
     }
     case 'INTRO_DONE':
@@ -605,16 +614,16 @@ export function reducer(s: GameState, a: Action): GameState {
       if (!ctl.colors || !ctl.colorIndexes.includes(a.index)) return s
       const ok = a.index === current(s).correct
       if (s.screen === 'master') {
-        const logged = addLog({ ...s, teacherSelected: a.index }, ctl.owner, 'Elige de nuevo', ok ? 'Sí' : 'No')
+        const logged = addLog({ ...s, teacherSelected: a.index }, ctl.owner, 'Elige de nuevo', ok ? 'Sí' : 'No', a.source)
         return ok ? complete(logged, true) : teacherLoop(logged)
       }
       // guess: the card lights up and the app checks it a moment later (CHECK).
-      return addLog({ ...s, selected: a.index }, ctl.owner, `Elige ${OPTION_META[a.index].label}`, ok ? 'Sí' : 'No')
+      return addLog({ ...s, selected: a.index }, ctl.owner, `Elige ${OPTION_META[a.index].label}`, ok ? 'Sí' : 'No', a.source)
     }
     case 'HELP': {
       const ctl = boxControls(s)
       if (!ctl.help) return s
-      const logged = addLog(s, ctl.owner, '? No entendí', 'No')
+      const logged = addLog(s, ctl.owner, '? No entendí', 'No', a.source)
       if (s.screen === 'master') return teacherLoop(logged)
       // «?» = the sign was not understood → the person who interprets needs help → whoever guessed/wrote fails
       return fail(logged, ctl.owner, 'help')
@@ -628,12 +637,12 @@ export function reducer(s: GameState, a: Action): GameState {
       }
       if (s.screen === 'write' && s.write.stage === 'write' && s.write.typed.length === plainLetters(c.content).length) {
         const ok = s.write.typed.join('') === plainLetters(c.content).join('')
-        const logged = addLog(s, guesser, `Escribe ${s.write.typed.join('')}`, ok ? 'Sí' : 'No')
+        const logged = addLog(s, guesser, `Escribe ${s.write.typed.join('')}`, ok ? 'Sí' : 'No', s.write.source)
         return ok ? complete(logged) : fail(logged, guesser, 'wrong')
       }
       if (s.screen === 'master' && s.level === 5 && s.teacherPhase === 'retry' && s.write.typed.length === plainLetters(c.content).length) {
         const ok = s.write.typed.join('') === plainLetters(c.content).join('')
-        const logged = addLog(s, teacherPicker(s), `Escribe ${s.write.typed.join('')}`, ok ? 'Sí' : 'No')
+        const logged = addLog(s, teacherPicker(s), `Escribe ${s.write.typed.join('')}`, ok ? 'Sí' : 'No', s.write.source)
         return ok ? complete(logged, true) : teacherLoop(logged)
       }
       return s
@@ -674,10 +683,10 @@ export function reducer(s: GameState, a: Action): GameState {
       const target = plainLetters(current(s).content)
       if (s.write.typed.length >= target.length) return s
       const typed = [...s.write.typed, a.letter]
-      const next = { ...s, write: { ...s.write, typed } }
+      const next = { ...s, write: { ...s.write, typed, source: a.source } }
       if (teacherWrite && typed.length === target.length) {
         const ok = typed.join('') === target.join('')
-        const logged = addLog(next, teacherPicker(s), 'Escribe de nuevo', ok ? 'Sí' : 'No')
+        const logged = addLog(next, teacherPicker(s), 'Escribe de nuevo', ok ? 'Sí' : 'No', a.source)
         return ok ? complete(logged, true) : teacherLoop(logged)
       }
       return next
@@ -703,6 +712,6 @@ export function reducer(s: GameState, a: Action): GameState {
 }
 
 export const toCSV = (rows: LogRow[]) => {
-  const h = ['hora', 'modulo', 'turno', 'actor', 'accion', 'contenido', 'correcto', 'intento', 'calor'] as const
-  return [h.join(','), ...rows.map((r) => h.map((k) => `"${String(r[k]).replace(/"/g, '""')}"`).join(','))].join('\n')
+  const h = ['hora', 'modulo', 'turno', 'actor', 'accion', 'contenido', 'correcto', 'intento', 'calor', 'origen'] as const
+  return [h.join(','), ...rows.map((r) => h.map((k) => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n')
 }

@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define LED_COUNT 12
-#define MAX_BRIGHTNESS 100   // of 255
+#define MAX_BRIGHTNESS 60   // of 255 ola
 #define COL_MODULE 0xFF000001UL    // colour sent by the app with C:
 #define COL_HEAT   0xFF000002UL    // warm colour of each heat LED
 

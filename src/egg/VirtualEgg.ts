@@ -6,8 +6,10 @@ import { EFFECTS, LEDS, renderLeds, toCss, brightnessOf, type Rgb } from './rend
  * «Caja virtual» draws its ring and buttons from it. It implements the same interface as BleEgg.
  */
 export class VirtualEgg implements EggDevice {
+  readonly source = 'virtual' as const
+  readonly transportName = 'Simulador'
   connected = false
-  /** Set by the prototype's «Simular fallo» switch: the next connect() fails. */
+  /** Set by the prototype's "Simular fallo" switch: the next connect() fails. */
   failNext = false
   heat = 0
   color = '#FF8001'
@@ -17,6 +19,8 @@ export class VirtualEgg implements EggDevice {
   private held = false
   private btnCbs = new Set<(b: EggButton) => void>()
   private connCbs = new Set<(c: boolean) => void>()
+  private lineCbs = new Set<(line: string) => void>()
+  private sendCbs = new Set<(line: string) => void>()
   private frameCbs = new Set<() => void>()
   private raf = 0
   /** Last button pressed on the virtual box (for the little press animation). */
@@ -64,6 +68,23 @@ export class VirtualEgg implements EggDevice {
     this.startedAt = performance.now()
     this.note(`FX:${effect}`)
   }
+  setInput(enabled: boolean) {
+    this.note(`INP:${enabled ? 1 : 0}`)
+  }
+  stopEffect() {
+    if (!this.connected) return
+    this.effect = null
+    this.held = false
+    this.note('FX:IDLE')
+  }
+  sendCommand(line: string) {
+    if (line.startsWith('H:')) this.setHeat(Number(line.slice(2)))
+    else if (line.startsWith('C:')) this.setColor(`#${line.slice(2)}`)
+    else if (line.startsWith('FX:')) {
+      const effect = line.slice(3) as EffectName
+      if (effect in EFFECTS) this.play(effect)
+    } else this.note(line)
+  }
   onButton(cb: (b: EggButton) => void) {
     this.btnCbs.add(cb)
     return () => void this.btnCbs.delete(cb)
@@ -72,6 +93,14 @@ export class VirtualEgg implements EggDevice {
     this.connCbs.add(cb)
     return () => void this.connCbs.delete(cb)
   }
+  onLine(cb: (line: string) => void) {
+    this.lineCbs.add(cb)
+    return () => void this.lineCbs.delete(cb)
+  }
+  onSend(cb: (line: string) => void) {
+    this.sendCbs.add(cb)
+    return () => void this.sendCbs.delete(cb)
+  }
 
   /* ---- simulator side ---- */
   /** A finger on the virtual button: sends B:x like the hardware and flashes the ring locally. */
@@ -79,7 +108,9 @@ export class VirtualEgg implements EggDevice {
     if (!this.connected) return
     this.lastPress = { button, at: performance.now() }
     this.btnCbs.forEach((cb) => cb(button))
-    this.note(`B:${BUTTON_CODE[button]}`)
+    const line = `B:${BUTTON_CODE[button]}`
+    this.note(line)
+    this.lineCbs.forEach((cb) => cb(line))
   }
   private setConnected(c: boolean) {
     if (c === this.connected) return
@@ -92,6 +123,7 @@ export class VirtualEgg implements EggDevice {
   }
   private note(msg: string) {
     this.log = [...this.log.slice(-5), msg]
+    if (/^[A-Z]+[:?]/.test(msg)) this.sendCbs.forEach((cb) => cb(msg))
   }
 
   /** Current colours of the 12 LEDs, 0..1 per channel. */

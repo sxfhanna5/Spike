@@ -11,6 +11,7 @@ import { MapScreen } from './screens/MapScreen'
 import { AlmostScreen, GoodScreen, GuessScreen, IntroCard, SignScreen } from './screens/Play'
 import { HatchScreen, MasterScreen, WriteScreen } from './screens/Master'
 import { Album, Investigator, Profile } from './screens/Hub'
+import { EggDebug } from './screens/Debug'
 import { DisconnectedSheet, ExitSheet, ModuleSheet, RetoSheet, TutorialsSheet } from './screens/Sheets'
 import { NavBar } from './components/ui'
 import { fetchUserProgress, isSupabaseConfigured, saveUserProgress, supabase } from './lib/supabase'
@@ -139,7 +140,7 @@ function reconcileProgress(
 
 const VIEWS: Record<ScreenName, () => ReactNode> = {
   loader: Loader, welcome: Welcome, login: Login, register: Register, connect: Connect,
-  tutorialKid: TutorialKid, tutorialParent: TutorialParent, map: MapScreen, album: Album, profile: Profile, investigator: Investigator,
+  tutorialKid: TutorialKid, tutorialParent: TutorialParent, map: MapScreen, album: Album, profile: Profile, investigator: Investigator, debug: EggDebug,
   sign: SignScreen, guess: GuessScreen, good: GoodScreen, almost: AlmostScreen, master: MasterScreen, write: WriteScreen, hatch: HatchScreen,
 }
 
@@ -345,10 +346,10 @@ export default function App() {
       if (!cur.keyboard) return
       if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return
       const k = e.key.toUpperCase()
-      if (['1', '2', '3'].includes(k)) dispatch({ type: 'COLOR', index: Number(k) - 1 })
-      else if (k === '4' || k === '?') dispatch({ type: 'HELP' })
+      if (['1', '2', '3'].includes(k)) dispatch({ type: 'COLOR', index: Number(k) - 1, source: 'touch' })
+      else if (k === '4' || k === '?') dispatch({ type: 'HELP', source: 'touch' })
       else if (e.key === 'Backspace') dispatch({ type: 'ERASE' })
-      else if (ALPHABET.includes(k)) dispatch({ type: 'TYPE', letter: k })
+      else if (ALPHABET.includes(k)) dispatch({ type: 'TYPE', letter: k, source: 'touch' })
     }
     addEventListener('keydown', fn)
     return () => removeEventListener('keydown', fn)
@@ -358,7 +359,7 @@ export default function App() {
   const isSkyScreen = s.screen === 'login' || s.screen === 'register' || s.screen === 'connect'
   const isBlueTutorial = s.screen === 'tutorialParent'
   const isMapScreen = s.screen === 'map'
-  const isHubScreen = s.screen === 'album' || s.screen === 'profile' || s.screen === 'investigator'
+  const isHubScreen = s.screen === 'album' || s.screen === 'profile' || s.screen === 'investigator' || s.screen === 'debug'
 
   const currentChallenge = s.queue[Math.min(s.idx, Math.max(0, s.queue.length - 1))]
   const isPapaSigner = currentChallenge ? signer(currentChallenge.round) === 'papa' : true

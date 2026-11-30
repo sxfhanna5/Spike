@@ -46,15 +46,33 @@ export function getGeometry(): MapGeometry {
   path.setAttribute('d', PATH_D)
   svg.appendChild(path)
   document.body.appendChild(svg)
-  const total = path.getTotalLength()
-  const pointAt = (arc: number) => {
-    const p = path.getPointAtLength(Math.max(0, Math.min(total, arc)))
-    return { x: p.x, y: p.y }
-  }
-  // Dense samples of the centre line (every 2 units) so the layout maths is purely numeric.
-  const STEP = 2
+
+  let total = 0
+  const STEP = 4
   const pts: { x: number; y: number }[] = []
-  for (let a = 0; a <= total; a += STEP) pts.push(pointAt(a))
+  try {
+    total = path.getTotalLength()
+    for (let a = 0; a <= total; a += STEP) {
+      const p = path.getPointAtLength(a)
+      pts.push({ x: p.x, y: p.y })
+    }
+    const lastP = path.getPointAtLength(total)
+    pts.push({ x: lastP.x, y: lastP.y })
+  } finally {
+    svg.remove()
+  }
+
+  // Fast pure-math lookup using precomputed samples (no DOM SVG calls during animation).
+  const pointAt = (arc: number) => {
+    const validArc = typeof arc === 'number' && !isNaN(arc) && isFinite(arc) ? arc : 0
+    const clamped = Math.max(0, Math.min(total, validArc))
+    const exactIdx = clamped / STEP
+    const idx = Math.min(pts.length - 2, Math.floor(exactIdx))
+    const frac = Math.max(0, Math.min(1, exactIdx - idx))
+    const a = pts[idx]
+    const b = pts[idx + 1]
+    return { x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac }
+  }
   const dist = (i: number, j: number) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
   const nearest = (x: number, y: number) => {
     let best = 0
