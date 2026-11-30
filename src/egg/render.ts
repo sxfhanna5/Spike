@@ -12,6 +12,8 @@ export type Layer =
   | { kind: 'seq'; color: string; target: Target; start: number; step: number; fade: number }
   | { kind: 'sparkle'; palette: string[]; target: Target; start: number; dur: number; rate: number; life: number; peak: number }
   | { kind: 'hold'; color: string; target: Target; start: number; dur: number; level: number; fadeIn?: number }
+  | { kind: 'rainbow'; target: Target; start: number; dur: number; period: number; level: number; fadeIn: number }
+  | { kind: 'randomFill'; color: string; target: Target; start: number; step: number; fade: number; level: number }
 export interface EffectDef {
   desc: string
   dur: number
@@ -62,6 +64,25 @@ const hash = (n: number) => {
   x = Math.imul(x, 2246822519) >>> 0
   x ^= x >>> 13
   return x >>> 0
+}
+
+/** Hue 0..1 → full-saturation RGB (0..255), same formula as the firmware. */
+const hueRgb = (h: number): Rgb => {
+  const x = (h - Math.floor(h)) * 6
+  const i = Math.floor(x)
+  const f = x - i
+  const q: Rgb[] = [[1, f, 0], [1 - f, 1, 0], [0, 1, f], [0, 1 - f, 1], [f, 0, 1], [1, 0, 1 - f]]
+  return q[i % 6].map((v) => v * 255) as Rgb
+}
+/** Random order in which the LEDs turn on (same permutation as the firmware): rank of LED i. */
+const randomRank = (i: number) => {
+  const mine = hash(i + 31)
+  let rank = 0
+  for (let j = 0; j < LEDS; j++) {
+    const other = hash(j + 31)
+    if (other < mine || (other === mine && j < i)) rank++
+  }
+  return rank
 }
 
 const inTarget = (target: Target, i: number, ctx: RenderCtx) =>
@@ -125,6 +146,16 @@ export function renderLeds(ctx: RenderCtx): Rgb[] {
         if (tt < L.start || tt >= end) continue
         const a = L.level * (L.fadeIn ? smooth(Math.min(1, (tt - L.start) / L.fadeIn)) : 1)
         for (let i = 0; i < LEDS; i++) if (inTarget(L.target, i, ctx)) add(i, colorOf(L.color, ctx, i), a)
+      } else if (L.kind === 'rainbow') {
+        if (tt < L.start || tt >= L.start + L.dur) continue
+        const env = smooth(Math.max(0, Math.min(1, Math.min((tt - L.start) / L.fadeIn, (L.start + L.dur - tt) / L.fadeIn))))
+        const turn = ((tt - L.start) % L.period) / L.period
+        for (let i = 0; i < LEDS; i++) if (inTarget(L.target, i, ctx)) add(i, hueRgb(i / LEDS - turn), env * L.level)
+      } else if (L.kind === 'randomFill') {
+        for (let i = 0; i < LEDS; i++) {
+          const a = Math.max(0, Math.min(1, (tt - L.start - randomRank(i) * L.step) / L.fade))
+          if (a > 0) add(i, colorOf(L.color, ctx, i), smooth(a) * L.level)
+        }
       } else if (L.kind === 'seq') {
         let k = 0
         for (let i = 0; i < LEDS; i++) {

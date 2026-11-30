@@ -1,4 +1,4 @@
-import { CODE_BUTTON, type EffectName, type EggButton, type EggDevice } from './types'
+import { CODE_BUTTON, type EffectName, type EggButton, type EggDevice, type EggScene } from './types'
 import { errorMessage, type EggTransport } from './transport'
 
 /** Max commands per second sent to the egg. */
@@ -31,6 +31,8 @@ export class HardwareEgg implements EggDevice {
   private lastHeatSent: number | null = null
   private lastColorSent: string | null = null
   private lastInput: boolean | null = null
+  private lastScene: EggScene | null = null
+  private scene: EggScene = 'MAP'
   private lastPressAt = 0
   private pressTimes: number[] = []
   private lineCbs = new Set<(line: string) => void>()
@@ -101,6 +103,12 @@ export class HardwareEgg implements EggDevice {
     this.enqueue(`INP:${enabled ? 1 : 0}`)
   }
 
+  setScene(scene: EggScene) {
+    this.scene = scene
+    if (this.lastScene === scene) return
+    this.enqueue(`SC:${scene}`)
+  }
+
   stopEffect() {
     this.enqueue('FX:IDLE')
   }
@@ -142,6 +150,7 @@ export class HardwareEgg implements EggDevice {
     this.lastHeatSent = null
     this.lastColorSent = null
     this.lastInput = null
+    this.lastScene = null
     this.setConnected(true)
     this.startTimers()
     // Handshake: the box may answer HELLO:1.0/VER/ST. The 1.5 s fallback keeps older
@@ -164,6 +173,7 @@ export class HardwareEgg implements EggDevice {
     this.lastHeatSent = null
     this.lastColorSent = null
     this.lastInput = null
+    this.lastScene = null
     window.clearInterval(this.watchdog)
     window.clearInterval(this.pingTimer)
     window.clearTimeout(this.readyTimer)
@@ -251,6 +261,7 @@ export class HardwareEgg implements EggDevice {
     if (message.startsWith('H:')) this.lastHeatSent = Number(message.slice(2))
     if (message.startsWith('C:')) this.lastColorSent = message.slice(2)
     if (message.startsWith('INP:')) this.lastInput = message.slice(4) === '1'
+    if (message.startsWith('SC:')) this.lastScene = message.slice(3) as EggScene
     Promise.resolve(this.transport.sendLine(message)).catch((error) => {
       this.lastError = errorMessage(error)
     })

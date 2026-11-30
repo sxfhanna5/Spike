@@ -14,7 +14,7 @@ Documento para el firmware `DinoAmber_ESP32` y para la app. El catálogo de efec
 | Botón « ? » blanco | **GPIO13** |
 | Sonido / vibración | Ninguno |
 | Brillo máximo | **60 de 255** (`strip.setBrightness(60)`) |
-| Destellos | Máximo **3 por segundo**. Ninguna luz gira alrededor del anillo |
+| Destellos | Máximo **3 por segundo**. Solo el arcoíris de `RAINBOW`/`LEVELUP` gira, despacio y sin parpadear |
 
 La caja real usa **Bluetooth Serial clásico (SPP)** y también acepta **USB Serial a 115200 baudios**. El firmware BLE NUS de `firmware/spike_egg/` es el firmware antiguo del repo: no es el que está grabado en `DinoAmber_ESP32` y no hace falta reflashearlo.
 
@@ -60,6 +60,7 @@ El puente recibe y envía texto por WebSocket; puede mandar una línea por mensa
 | `C:<RRGGBB>` | Color base del módulo, hexadecimal sin `#`. Ejemplo `C:FF8001` |
 | `FX:<NOMBRE>` | Reproduce un efecto. Ejemplo `FX:OK` |
 | `FX:IDLE` | Detiene el efecto y vuelve al calor |
+| `SC:<escena>` | Qué muestra el anillo sin efecto: `MAP` barra de progreso (LEDs de `H:`), `KID` naranja, `PARENT` azul, `MASTER` morado claro, `OFF` apagado |
 | `FX:PRESS` | Destello local de pulsación (máximo 3 por segundo) |
 | `BR:<5-60>` | Brillo del anillo. La app no pasa de 60 |
 | `INP:0` / `INP:1` | Botones deshabilitados / habilitados |

@@ -3,18 +3,18 @@
 #include <stdint.h>
 
 #define LED_COUNT 12
-#define MAX_BRIGHTNESS 60   // of 255 ola
+#define MAX_BRIGHTNESS 60   // of 255
 #define COL_MODULE 0xFF000001UL    // colour sent by the app with C:
 #define COL_HEAT   0xFF000002UL    // warm colour of each heat LED
 
-enum Kind : uint8_t { K_BREATHE, K_PULSE, K_FADE, K_HEATGAIN, K_SEQ, K_SPARKLE, K_HOLD };
+enum Kind : uint8_t { K_BREATHE, K_PULSE, K_FADE, K_HEATGAIN, K_SEQ, K_SPARKLE, K_HOLD, K_RAINBOW, K_RANDOMFILL };
 enum Target : uint8_t { T_ALL, T_LIT, T_NEW, T_UNLIT };
 
 struct Layer {
   uint8_t kind, target;
   uint32_t color;
   uint16_t start, dur, len, step, life, fadeIn;
-  float a, b;                // breathe min,max · pulse peak · fade from,to · hold level · sparkle peak,rate
+  float a, b;                // breathe min,max · pulse peak · fade from,to · hold level · sparkle peak,rate · rainbow/randomFill level
   uint8_t nTimes; uint16_t times[8]; float peaks[8];
   uint8_t nPal; uint32_t pal[6];
 };
@@ -38,8 +38,9 @@ struct Effect {
 #define FX_LEVELUP 9
 #define FX_HATCH 10
 #define FX_FINAL 11
+#define FX_RAINBOW 12
 #define FX_NONE 255
-#define FX_COUNT 12
+#define FX_COUNT 13
 
 static const Effect EFFECTS[FX_COUNT] = {
   { "WAIT", 5000, true, true, false, 1, {
@@ -72,20 +73,19 @@ static const Effect EFFECTS[FX_COUNT] = {
     { K_PULSE, T_ALL, 0xE7B3FF, 0, 0, 950, 0, 0, 0, 0.75f, 0.0f, 1, { 0 }, { 0 }, 0, { 0 } },
     { K_PULSE, T_ALL, 0xFFD34D, 0, 0, 950, 0, 0, 0, 0.8f, 0.0f, 1, { 1050 }, { 0 }, 0, { 0 } }
   } },
-  { "LEVELUP", 5600, false, false, false, 5, {
-    { K_FADE, T_ALL, COL_MODULE, 0, 800, 0, 0, 0, 0, 0.0f, 0.55f, 0, { 0 }, { 0 }, 0, { 0 } },
-    { K_HOLD, T_ALL, COL_MODULE, 800, 2800, 0, 0, 0, 0, 0.55f, 0.0f, 0, { 0 }, { 0 }, 0, { 0 } },
-    { K_PULSE, T_ALL, COL_MODULE, 0, 0, 900, 0, 0, 0, 0.45f, 0.0f, 3, { 900, 1900, 2900 }, { 0 }, 0, { 0 } },
-    { K_FADE, T_ALL, COL_MODULE, 3600, 800, 0, 0, 0, 0, 0.55f, 0.0f, 0, { 0 }, { 0 }, 0, { 0 } },
-    { K_SPARKLE, T_ALL, 0x000000, 3700, 1800, 0, 0, 900, 0, 0.8f, 2.5f, 0, { 0 }, { 0 }, 2, { COL_MODULE, 0xFFFFFF } }
+  { "LEVELUP", 6000, false, false, false, 3, {
+    { K_RAINBOW, T_ALL, 0x000000, 0, 4200, 2000, 0, 0, 500, 0.9f, 0.0f, 0, { 0 }, { 0 }, 0, { 0 } },
+    { K_FADE, T_ALL, COL_MODULE, 4200, 600, 0, 0, 0, 0, 0.0f, 0.55f, 0, { 0 }, { 0 }, 0, { 0 } },
+    { K_FADE, T_ALL, COL_MODULE, 4800, 1200, 0, 0, 0, 0, 0.55f, 0.0f, 0, { 0 }, { 0 }, 0, { 0 } }
   } },
-  { "HATCH", 8200, false, false, true, 4, {
-    { K_PULSE, T_ALL, 0xFFE9B0, 0, 0, 520, 0, 0, 0, 0.5f, 0.0f, 6, { 0, 1300, 2400, 3300, 4000, 4500 }, { 0.35f, 0.45f, 0.55f, 0.65f, 0.8f, 0.9f }, 0, { 0 } },
-    { K_PULSE, T_ALL, 0xFFFFFF, 0, 0, 600, 0, 0, 0, 1.0f, 0.0f, 1, { 5100 }, { 0 }, 0, { 0 } },
-    { K_SPARKLE, T_ALL, 0x000000, 5700, 2200, 0, 0, 1200, 0, 0.8f, 2.0f, 0, { 0 }, { 0 }, 5, { 0xE7B3FF, 0xFF8001, 0x45C1FF, 0x73D83A, 0xC48243 } },
-    { K_HOLD, T_ALL, 0xFFB46B, 7700, 0, 0, 0, 0, 500, 0.55f, 0.0f, 0, { 0 }, { 0 }, 0, { 0 } }
+  { "HATCH", 6200, false, true, true, 2, {
+    { K_RANDOMFILL, T_ALL, 0xFFE9B0, 0, 0, 320, 420, 0, 0, 0.8f, 0.0f, 0, { 0 }, { 0 }, 0, { 0 } },
+    { K_HOLD, T_ALL, 0xFFB46B, 5600, 0, 0, 0, 0, 500, 0.55f, 0.0f, 0, { 0 }, { 0 }, 0, { 0 } }
   } },
   { "FINAL", 6000, true, false, false, 1, {
     { K_SPARKLE, T_ALL, 0x000000, 0, 6000, 0, 0, 1100, 0, 0.9f, 3.0f, 0, { 0 }, { 0 }, 5, { 0xE7B3FF, 0xFF8001, 0x45C1FF, 0x73D83A, 0xC48243 } }
+  } },
+  { "RAINBOW", 3600, false, false, false, 1, {
+    { K_RAINBOW, T_ALL, 0x000000, 0, 3600, 1800, 0, 0, 500, 0.9f, 0.0f, 0, { 0 }, { 0 }, 0, { 0 } }
   } }
 };

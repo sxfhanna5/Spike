@@ -1,4 +1,4 @@
-import { BUTTON_CODE, type EffectName, type EggButton, type EggDevice } from './types'
+import { BUTTON_CODE, type EffectName, type EggButton, type EggDevice, type EggScene } from './types'
 import { EFFECTS, LEDS, renderLeds, toCss, brightnessOf, type Rgb } from './render'
 
 /**
@@ -59,6 +59,9 @@ export class VirtualEgg implements EggDevice {
   setColor(hex: string) {
     this.color = hex
     this.note(`C:${hex.replace('#', '').toUpperCase()}`)
+  }
+  setScene(scene: EggScene) {
+    this.note(`SC:${scene}`)
   }
   play(effect: EffectName) {
     if (!this.connected && effect !== 'WAIT') return

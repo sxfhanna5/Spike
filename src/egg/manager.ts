@@ -3,7 +3,7 @@ import { BridgeTransport } from './BridgeTransport'
 import { HardwareEgg } from './HardwareEgg'
 import { SerialTransport } from './SerialTransport'
 import { VirtualEgg } from './VirtualEgg'
-import type { EggButton, EggDevice, EffectName, TransportKind } from './types'
+import type { EggButton, EggDevice, EggScene, EffectName, TransportKind } from './types'
 
 export interface TransportOption {
   kind: TransportKind
@@ -167,6 +167,10 @@ class EggManager implements EggDevice {
 
   setInput(enabled: boolean) {
     this.device.setInput?.(enabled)
+  }
+
+  setScene(scene: EggScene) {
+    this.device.setScene?.(scene)
   }
 
   stopEffect() {

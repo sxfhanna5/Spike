@@ -1,12 +1,29 @@
-import { MODULES, moduleOf, type ModuleId } from '../game/data'
-import { activeCasilla, boxControls, heatFor, isPaused, isPlay, type GameState, type ResponseSource } from '../game/engine'
-import type { EggButton, EggDevice } from './types'
+import { MODULES, TOTAL_CASILLAS, moduleOf, type ModuleId } from '../game/data'
+import { activeCasilla, boxControls, isPaused, isPlay, type GameState, type ResponseSource } from '../game/engine'
+import type { EggButton, EggDevice, EggScene } from './types'
 
 const nextModuleColor = (level: ModuleId) => (level < 5 ? MODULES[(level + 1) as ModuleId].color : MODULES[level].color)
 
 export const eggColorFor = (s: GameState) => {
   const module = s.inLevel || s.fx.mode === 'hatch' || s.fx.mode === 'levelup' ? s.level : moduleOf(activeCasilla(s.done)).id
   return MODULES[module].color
+}
+
+/** LEDs (0..12) of the progress bar: share of the current module that is completed. Only shown on the map. */
+export const ringProgress = (s: GameState) => {
+  if (s.screen === 'hatch' || s.done >= TOTAL_CASILLAS) return 12
+  const m = s.screen === 'good' ? moduleOf(s.casilla) : moduleOf(s.done + 1)
+  const size = m.last - m.first + 1
+  const completed = Math.max(0, Math.min(size, s.done - (m.first - 1)))
+  return Math.round((completed / size) * 12)
+}
+
+/** What the ring shows by default: map = progress bar · reto = colour of whoever has the turn · master = light purple. */
+export const sceneFor = (s: GameState): EggScene => {
+  if (s.screen === 'map' || s.screen === 'good' || s.screen === 'hatch') return 'MAP'
+  if (s.screen === 'master') return 'MASTER'
+  if (isPlay(s)) return (s.intro?.who ?? s.facing) === 'papa' ? 'PARENT' : 'KID'
+  return 'OFF'
 }
 
 const turnKeyOf = (s: GameState) =>
@@ -26,6 +43,7 @@ export class EggDirector {
   private lastTurnKey = ''
   private lastInput: boolean | null = null
   private lastPaused = false
+  private lastScene: EggScene | null = null
 
   constructor(
     private readonly egg: EggDevice,
@@ -56,13 +74,15 @@ export class EggDirector {
         this.egg.setInput?.(false)
       }
       this.lastInput = null
+      this.lastScene = null
       this.lastTurnKey = ''
       this.lastPaused = isPaused(s)
       return
     }
 
     let color = eggColorFor(s)
-    const heat = heatFor(s.done)
+    const heat = ringProgress(s)
+    const scene = sceneFor(s)
     const paused = isPaused(s)
 
     if (!wasConnected) {
@@ -71,10 +91,17 @@ export class EggDirector {
       this.lastTurnKey = turnKeyOf(s)
       this.lastInput = null
       this.lastPaused = paused
+      this.lastScene = scene
+      this.egg.setScene?.(scene)
       this.egg.setColor(color)
       this.egg.setHeat(heat)
       this.egg.play('CONNECT')
       return
+    }
+
+    if (scene !== this.lastScene) {
+      this.egg.setScene?.(scene)
+      this.lastScene = scene
     }
 
     const turnKey = turnKeyOf(s)
@@ -94,18 +121,12 @@ export class EggDirector {
 
     if (eventChanged) {
       if (s.screen === 'good') {
-        if (s.teacherPhase === 'learned') {
-          this.egg.play('LEARNED')
-          this.egg.setHeat(heat)
-        } else {
-          this.egg.setHeat(heat)
-          this.egg.play('OK')
-        }
+        // reto completed (guessed or learned in master mode): rainbow, then the bar with the new LED
+        this.egg.setHeat(heat)
+        this.egg.play('RAINBOW')
         this.lastHeat = heat
       } else if (s.screen === 'almost') {
         this.egg.play('CASI')
-      } else if (s.screen === 'master') {
-        this.egg.play('TEACH')
       } else if (s.screen === 'hatch') {
         this.egg.setHeat(heat)
         this.egg.play('HATCH')

@@ -1,6 +1,8 @@
 /** The 4 buttons of the egg: yellow, blue, purple and the white "no entendí". */
 export type EggButton = 'circle' | 'triangle' | 'square' | 'help'
-export type EffectName = 'WAIT' | 'CONNECT' | 'PRESS' | 'TURN_N' | 'TURN_P' | 'OK' | 'CASI' | 'TEACH' | 'LEARNED' | 'LEVELUP' | 'HATCH' | 'FINAL'
+export type EffectName = 'WAIT' | 'CONNECT' | 'PRESS' | 'TURN_N' | 'TURN_P' | 'OK' | 'CASI' | 'TEACH' | 'LEARNED' | 'LEVELUP' | 'HATCH' | 'FINAL' | 'RAINBOW'
+/** What the ring shows when no effect is running: map = progress bar, kid/parent = turn colour, master = light purple. */
+export type EggScene = 'MAP' | 'KID' | 'PARENT' | 'MASTER' | 'OFF'
 
 export type EggSource = 'physical' | 'virtual'
 export type TransportKind = 'serial' | 'ble' | 'bridge' | 'virtual'
@@ -30,6 +32,7 @@ export interface EggDevice {
 
   /* ---- optional capabilities used by EggDirector / the debug screen ---- */
   setInput?(enabled: boolean): void
+  setScene?(scene: EggScene): void
   stopEffect?(): void
   sendCommand?(line: string): void
   onEffectEnd?(cb: (effect: string) => void): () => void
