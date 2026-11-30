@@ -376,6 +376,9 @@ const startChallenge = (s: GameState, idx: number): GameState => {
 
 /** Opens one casilla: level card (first reto of a module), then the turn card. */
 export const startReto = (s: GameState, casilla: number, opts: { fixed?: boolean; showLevel?: boolean } = {}): GameState => {
+  if (!s.connected) {
+    return { ...s, screen: 'connect', overlay: null }
+  }
   const m = moduleOf(casilla)
   const j = casilla - m.first
   const replaying = casilla <= s.done
@@ -498,9 +501,13 @@ export function reducer(s: GameState, a: Action): GameState {
       const done = Math.max(0, Math.min(TOTAL_CASILLAS, a.progress.done ?? s.done))
       const targetCasilla = s.inLevel ? s.casilla : activeCasilla(done)
       const targetLevel = s.inLevel ? s.level : (moduleOf(targetCasilla).id as ModuleId)
-      const nextScreen = (s.screen === 'tutorialKid' || s.screen === 'tutorialParent' || s.screen === 'login' || s.screen === 'welcome' || s.screen === 'loader')
-        ? (a.progress.tutorialDone || done > 0 ? (s.connected ? 'map' : 'connect') : s.screen)
-        : s.screen
+      // Never divert the user if they are in the tutorial flow, login, register, or connect
+      const inOnboardingFlow = s.screen === 'tutorialKid' || s.screen === 'tutorialParent' || s.screen === 'login' || s.screen === 'register' || s.screen === 'connect'
+      const nextScreen = inOnboardingFlow
+        ? s.screen
+        : s.screen === 'loader'
+          ? (s.connected ? 'map' : 'connect')
+          : s.screen
       return {
         ...s,
         ...a.progress,

@@ -190,7 +190,8 @@ const ROWS: { icon: React.ReactNode; text: string; tint: string }[] = [
 ]
 
 export function TutorialParent() {
-  const { dispatch } = useGame()
+  const { s, dispatch } = useGame()
+  const isInitial = s.tutorialMode === 'initial'
 
   const finish = () => {
     dispatch({ type: 'TUTORIAL_PARENT_DONE' })
@@ -200,6 +201,40 @@ export function TutorialParent() {
     <Screen bg="#45C1FF" className="relative flex h-full w-full flex-col justify-between overflow-hidden select-none">
       {/* Decorative bottom clouds from Figma */}
       <CloudsBlue />
+
+      {/* Top navigation buttons for initial onboarding flow */}
+      {isInitial && (
+        <>
+          <div
+            className="absolute left-5 z-20"
+            style={{ top: 'calc(1.25rem + env(safe-area-inset-top, 0px))' }}
+          >
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'TUTORIAL_START_INITIAL' })}
+              aria-label="Volver al tutorial del niño"
+              className="btn3d grid size-14 place-items-center rounded-full"
+              style={{ '--bg': '#fff', '--edge': '#D9DEE7', '--fg': '#45C1FF', padding: 0, minHeight: 56 } as CSSProperties}
+            >
+              <Icon name="arrowLeft" size={24} solid color="#45C1FF" />
+            </button>
+          </div>
+          <div
+            className="absolute right-5 z-20"
+            style={{ top: 'calc(1.25rem + env(safe-area-inset-top, 0px))' }}
+          >
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'TUTORIAL_SKIP' })}
+              aria-label="Saltar tutorial"
+              className="btn3d grid size-14 place-items-center rounded-full"
+              style={{ '--bg': '#fff', '--edge': '#D9DEE7', '--fg': '#45C1FF', padding: 0, minHeight: 56 } as CSSProperties}
+            >
+              <Icon name="chevronRight" size={26} solid color="#45C1FF" />
+            </button>
+          </div>
+        </>
+      )}
 
       {/* Main centered container */}
       <div

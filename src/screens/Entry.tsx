@@ -201,19 +201,7 @@ export function Login() {
           account: { id: data.user.id, name, email: data.user.email || '' },
           session: true,
         })
-        const userKey = getUserStorageKey(data.user.id)
-        let hasPriorProgress = false
-        try {
-          const raw = typeof window !== 'undefined' ? localStorage.getItem(userKey) : null
-          if (raw) {
-            const parsed = JSON.parse(raw)
-            if (parsed.tutorialDone || (parsed.done ?? 0) > 0) hasPriorProgress = true
-          }
-        } catch { }
-
-        if (!hasPriorProgress) {
-          dispatch({ type: 'TUTORIAL_START_INITIAL' })
-        }
+        dispatch({ type: 'TUTORIAL_START_INITIAL' })
       }
     } else {
       dispatch({ type: 'LOGIN', email: email.trim(), password: pass })
@@ -599,13 +587,6 @@ export function Connect() {
                       Este navegador no permite Bluetooth. Abre la app en Chrome para Android.
                     </p>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
-                    className="font-sans text-[15px] font-bold text-[#FF8001] hover:underline pt-2 cursor-pointer"
-                  >
-                    Jugar sin huevo (Saltar)
-                  </button>
                 </>
               )}
               {state === 'searching' && (
@@ -633,13 +614,6 @@ export function Connect() {
                       Este navegador no permite Bluetooth. Abre la app en Chrome para Android.
                     </p>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
-                    className="font-sans text-[15px] font-bold text-[#FF8001] hover:underline pt-2 cursor-pointer"
-                  >
-                    Continuar sin huevo
-                  </button>
                 </>
               )}
             </div>
