@@ -604,8 +604,19 @@ export function Connect() {
                 <TransportPicker value={kind} onChange={setKind} />
               </div>
             )}
-            <div className="mt-4 w-full">
-              {state === 'idle' && <Btn icon={kind === 'ble' ? 'bluetooth' : 'download'} onClick={start}>Conectar huevo</Btn>}
+            <div className="mt-4 flex w-full flex-col gap-2">
+              {state === 'idle' && (
+                <>
+                  <Btn icon={kind === 'ble' ? 'bluetooth' : 'download'} onClick={start}>Conectar huevo</Btn>
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
+                    className="font-sans text-[15px] font-bold text-[#FF8001] hover:underline pt-2 cursor-pointer"
+                  >
+                    Jugar sin huevo (Saltar)
+                  </button>
+                </>
+              )}
               {state === 'searching' && (
                 <div className="flex h-[60px] items-center justify-center gap-2" aria-hidden>
                   {[0, 1, 2].map((k) => (
@@ -623,7 +634,18 @@ export function Connect() {
                   <span>Listo</span>
                 </div>
               )}
-              {state === 'error' && <Btn icon="refresh" onClick={start}>Reintentar</Btn>}
+              {state === 'error' && (
+                <>
+                  <Btn icon="refresh" onClick={start}>Reintentar</Btn>
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
+                    className="font-sans text-[15px] font-bold text-[#FF8001] hover:underline pt-2 cursor-pointer"
+                  >
+                    Continuar sin huevo
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
