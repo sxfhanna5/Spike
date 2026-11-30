@@ -573,6 +573,12 @@
   }
 }
 
+/* Disable all ambient background map animations globally for maximum mobile performance and smoothness */
+.drift, .sway, .cloud-cover, .ray-spin {
+  animation: none !important;
+  transform: none !important;
+}
+
 /* hide scrollbars inside the phone */
 .no-scrollbar {
   scrollbar-width: none;
