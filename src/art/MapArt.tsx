@@ -784,7 +784,6 @@ export const MapArt = memo(function MapArt() {
           </div>
         </div>
       </div>
-      <div className="absolute bg-[#FFE44C]" style={{ left: 765, top: 5150, width: 115, height: 412 }} />
       </div>
     </div>
   )
