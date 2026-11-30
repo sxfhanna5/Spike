@@ -46,7 +46,7 @@ export function EggDebug() {
   }, [logs])
 
   const choose = (next: TransportKind) => {
-    eggManager.setKind(next)
+    eggManager.setKind(next, true)
     setKind(next)
     setConnected(false)
     setError('')

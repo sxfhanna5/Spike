@@ -55,9 +55,6 @@ export function TransportPicker({
       {selected && !selected.supported && (
         <p className="mt-2 rounded-xl bg-[#FFF3E8] px-3 py-2 font-sans text-[13px] leading-4 font-bold text-[#B15A00]">{selected.reason}</p>
       )}
-      <p className="mt-2 font-sans text-[12px] leading-4 font-semibold text-ink2">
-        El firmware SPP clásico no aparece en Bluetooth del navegador: usa USB o el puente local.
-      </p>
     </div>
   )
 }

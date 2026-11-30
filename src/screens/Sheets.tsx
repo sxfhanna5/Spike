@@ -6,7 +6,7 @@ import { ModuleArt } from '../components/glyphs'
 import { moduleState } from '../game/data'
 import { Icon } from '../components/glyphs'
 import { BigEgg, useConnectFlow } from './Entry'
-import { TransportPicker } from '../components/TransportPicker'
+import { isBluetoothSupported } from '../egg'
 
 /** «?» on the map: two big cards. */
 export function TutorialsSheet() {
@@ -114,24 +114,32 @@ export function ExitSheet() {
 
 /** The egg is mandatory: when it drops, the game pauses on this sheet and resumes at the same point. */
 export function DisconnectedSheet() {
-  const { state, start, kind, setKind, error } = useConnectFlow()
+  const { state, start, error } = useConnectFlow()
+  const isSupported = isBluetoothSupported()
+  const defaultSubtitle = 'Enciende el huevo y pulsa conectar. Se abrirá la lista de Bluetooth.'
   return (
     <div className="fade-in absolute inset-0 z-[60] flex items-end bg-[#4A5A8C]/50" role="alertdialog" aria-label="Huevo desconectado" aria-modal>
       <div className="sheet-up w-full rounded-t-[32px] bg-white px-5 pt-6 pb-8 shadow-[0_-12px_40px_rgba(0,0,0,0.2)]" style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom, 0px))' }}>
         <div className="flex flex-col items-center">
-          <BigEgg state={state === 'searching' ? 'searching' : state === 'error' ? 'error' : 'idle'} size={150} blue />
-          <h2 className="mt-1 font-display text-[28px] leading-8 font-semibold">Huevo desconectado</h2>
-          <p className="mt-1 mb-4 text-center font-sans text-[16px] leading-6 font-semibold text-ink2">
-            {state === 'searching' ? 'Buscando el huevo…' : state === 'error' ? error || 'No lo encontramos. Revisa el cable o el puente.' : 'El juego está en pausa y sigue donde lo dejaste.'}
+          <BigEgg state={state === 'searching' ? 'searching' : state === 'error' ? 'error' : 'idle'} size={150} />
+          <h2 className="mt-1 font-display text-[28px] leading-8 font-semibold text-ink">Huevo desconectado</h2>
+          <p className="mt-1 mb-4 text-center font-sans text-[15px] sm:text-[16px] leading-5 sm:leading-6 font-semibold text-ink2">
+            {state === 'searching' ? defaultSubtitle : state === 'error' ? (error || defaultSubtitle) : defaultSubtitle}
           </p>
           {state === 'searching' ? (
-            <div className="flex h-[60px] items-center gap-2" aria-hidden>{[0, 1, 2].map((k) => <span key={k} className="dot-bounce size-3.5 rounded-full bg-[#45C1FF]" style={{ animationDelay: `${k * 140}ms` }} />)}</div>
+            <div className="flex h-[60px] items-center gap-2" aria-hidden>
+              {[0, 1, 2].map((k) => <span key={k} className="dot-bounce size-3.5 rounded-full bg-[#FF8001]" style={{ animationDelay: `${k * 140}ms` }} />)}
+            </div>
           ) : (
-            <div className="w-full max-w-[360px]">
-              <TransportPicker value={kind} onChange={setKind} />
-              <div className="mt-4">
-                <Btn icon={kind === 'ble' ? 'bluetooth' : 'download'} onClick={start}>{state === 'error' ? 'Reintentar' : 'Reconectar'}</Btn>
-              </div>
+            <div className="w-full max-w-[360px] flex flex-col gap-2">
+              <Btn icon="bluetooth" onClick={start} disabled={!isSupported}>
+                {state === 'error' ? 'Reintentar' : 'Reconectar'}
+              </Btn>
+              {!isSupported && (
+                <p className="mt-1 text-center font-sans text-[13px] font-bold text-[#B3341F] leading-4">
+                  Este navegador no permite Bluetooth. Abre la app en Chrome para Android.
+                </p>
+              )}
             </div>
           )}
         </div>

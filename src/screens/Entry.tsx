@@ -3,10 +3,9 @@ import { useGame } from '../game/context'
 import { SkyHills } from '../art/SkyHills'
 import { Btn, ProfileFace, Screen, Spike, usePausedTimeout } from '../components/ui'
 import { Icon } from '../components/glyphs'
-import { egg, eggManager, transportOptions, virtualEgg, type TransportKind } from '../egg'
+import { egg, eggManager, transportOptions, virtualEgg, isBluetoothSupported, type TransportKind } from '../egg'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { getUserStorageKey } from '../game/engine'
-import { TransportPicker } from '../components/TransportPicker'
 import { errorMessage } from '../egg/transport'
 
 /* ============================== shared bits ============================== */
@@ -490,55 +489,46 @@ export function useConnectFlow() {
   return { state, start, kind, setKind, error }
 }
 
-/** Big Spike-egg that trembles, lights up with a soft blue elevation shadow, or goes dark. */
-export function BigEgg({ state, size = 220, blue }: { state: 'idle' | 'searching' | 'connected' | 'error'; size?: number; blue?: boolean }) {
+/** Big Spike-egg that trembles, looks grey when waiting, and lights up when connected (without blue glow). */
+export function BigEgg({ state, size = 220 }: { state: 'idle' | 'searching' | 'connected' | 'error'; size?: number; blue?: boolean }) {
   const lit = state === 'connected'
-  const off = state === 'error' || blue
   return (
     <div className="relative grid place-items-center" style={{ width: size, height: size * 1.1 }}>
-      {/* Subtle ambient light: soft blue diffuse shadow when connected, no intense orange glow */}
-      <div
-        className="absolute inset-[8%] rounded-full blur-xl transition-all duration-500"
-        style={{
-          background: lit
-            ? 'radial-gradient(circle, rgba(69, 193, 255, 0.3) 0%, rgba(69, 193, 255, 0) 70%)'
-            : blue
-              ? '#45C1FF'
-              : '#FF8001',
-          opacity: lit ? 0.6 : blue ? 0.45 : 0,
-        }}
-      />
+      {lit && (
+        <div
+          className="absolute inset-[8%] rounded-full blur-xl transition-all duration-500"
+          style={{
+            background: 'radial-gradient(circle, rgba(255, 128, 1, 0.25) 0%, rgba(255, 128, 1, 0) 70%)',
+            opacity: 0.6,
+          }}
+        />
+      )}
       <div
         className={`relative transition-[filter] duration-500 ${state === 'searching' ? 'egg-tremble' : ''}`}
         style={{
-          filter: off
-            ? 'grayscale(1) brightness(.78)'
-            : lit
-              ? 'drop-shadow(0 14px 22px rgba(28, 114, 184, 0.22))'
-              : 'grayscale(.45) brightness(1.04)',
+          filter: lit
+            ? 'drop-shadow(0 14px 22px rgba(255, 128, 1, 0.22))'
+            : 'grayscale(1) brightness(0.92) contrast(0.95)',
         }}
       >
         <Spike stage={1} mood={lit ? 'happy' : 'calm'} size={size} animate={state !== 'searching'} />
       </div>
-      {blue && (
-        <div
-          className="absolute inset-0 rounded-full mix-blend-multiply"
-          style={{ background: 'radial-gradient(circle at 50% 56%, rgba(69,193,255,.5), transparent 62%)' }}
-        />
-      )}
     </div>
   )
 }
 
 export function Connect() {
   const { s, dispatch } = useGame()
-  const { state, start, kind, setKind, error } = useConnectFlow()
+  const { state, start, error } = useConnectFlow()
+  const isSupported = isBluetoothSupported()
   usePausedTimeout(() => dispatch({ type: 'CONNECT_NEXT' }), 1500, state === 'connected')
+  
+  const defaultSubtitle = 'Enciende el huevo y pulsa conectar. Se abrirá la lista de Bluetooth.'
   const copy = {
-    idle: { t: 'Conecta el huevo', d: 'Elige USB, Bluetooth o el puente local.' },
-    searching: { t: 'Buscando…', d: 'El huevo tiembla cuando te encuentra.' },
+    idle: { t: 'Conecta el huevo', d: defaultSubtitle },
+    searching: { t: 'Buscando…', d: defaultSubtitle },
     connected: { t: '¡Conectado!', d: 'Spike despierta. Vamos…' },
-    error: { t: 'No lo encontramos', d: error || 'Revisa el cable o el puente y vuelve a intentar.' },
+    error: { t: 'No lo encontramos', d: error || defaultSubtitle },
   }[state]
 
   const userName = s.account?.name || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screen') === 'connect' ? 'Sebas' : null)
@@ -595,19 +585,20 @@ export function Connect() {
         }}
       >
         <div className="my-auto mx-auto flex w-full max-w-[340px] flex-col items-center">
-          <BigEgg state={state} size={265} />
-          <div className="card mt-4 flex w-full flex-col items-center gap-1.5 px-6 pt-5 pb-6 text-center" aria-live="polite">
+          <BigEgg state={state} size={250} />
+          <div className="card mt-4 flex w-full flex-col items-center gap-2 px-6 pt-5 pb-6 text-center" aria-live="polite">
             <h1 className="font-display text-[28px] leading-8 font-semibold text-ink">{copy.t}</h1>
-            <p className="min-h-6 text-center font-sans text-[16px] leading-6 font-semibold text-ink2">{copy.d}</p>
-            {(state === 'idle' || state === 'error') && (
-              <div className="mt-4 w-full">
-                <TransportPicker value={kind} onChange={setKind} />
-              </div>
-            )}
+            <p className="min-h-6 text-center font-sans text-[15px] sm:text-[16px] leading-5 sm:leading-6 font-semibold text-ink2">{copy.d}</p>
+
             <div className="mt-4 flex w-full flex-col gap-2">
               {state === 'idle' && (
                 <>
-                  <Btn icon={kind === 'ble' ? 'bluetooth' : 'download'} onClick={start}>Conectar huevo</Btn>
+                  <Btn icon="bluetooth" onClick={start} disabled={!isSupported}>Conectar huevo</Btn>
+                  {!isSupported && (
+                    <p className="mt-1 text-center font-sans text-[13px] font-bold text-[#B3341F] leading-4">
+                      Este navegador no permite Bluetooth. Abre la app en Chrome para Android.
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}
@@ -636,7 +627,12 @@ export function Connect() {
               )}
               {state === 'error' && (
                 <>
-                  <Btn icon="refresh" onClick={start}>Reintentar</Btn>
+                  <Btn icon="bluetooth" onClick={start} disabled={!isSupported}>Reintentar</Btn>
+                  {!isSupported && (
+                    <p className="mt-1 text-center font-sans text-[13px] font-bold text-[#B3341F] leading-4">
+                      Este navegador no permite Bluetooth. Abre la app en Chrome para Android.
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'GOTO', screen: 'map' })}

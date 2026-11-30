@@ -79,7 +79,7 @@ export class SerialTransport implements EggTransport {
     const encoder = new TextEncoderStream()
     void encoder.readable.pipeTo(this.port.writable).catch(() => {})
     this.writer = encoder.writable.getWriter()
-    const reader = this.port.readable.pipeThrough(new TextDecoderStream()).getReader()
+    const reader = (this.port.readable as ReadableStream<Uint8Array>).pipeThrough(new TextDecoderStream() as unknown as TransformStream<Uint8Array, string>).getReader()
     this.reader = reader
     void this.readLoop(reader)
   }

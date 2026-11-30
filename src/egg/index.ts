@@ -1,4 +1,4 @@
-export { egg, eggManager, virtualEgg, transportOptions } from './manager'
+export { egg, eggManager, virtualEgg, transportOptions, isBluetoothSupported } from './manager'
 export type { EggLogDirection, EggLogEntry, TransportOption } from './manager'
 export { HardwareEgg } from './HardwareEgg'
 export { SerialTransport } from './SerialTransport'

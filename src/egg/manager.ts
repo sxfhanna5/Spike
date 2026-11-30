@@ -34,6 +34,10 @@ function isDemo() {
 function storedKind(): TransportKind | null {
   try {
     const value = window.localStorage.getItem(KIND_KEY)
+    // Ignorar modos guardados serial o bridge por especificacion
+    if (value === 'serial' || value === 'bridge') {
+      return null
+    }
     return VALID_KINDS.includes(value as TransportKind) ? (value as TransportKind) : null
   } catch {
     return null
@@ -83,6 +87,10 @@ export function transportOptions(): TransportOption[] {
   ]
 }
 
+export function isBluetoothSupported(): boolean {
+  return BleTransport.supported()
+}
+
 export const virtualEgg = new VirtualEgg()
 
 /**
@@ -104,7 +112,8 @@ class EggManager implements EggDevice {
   constructor() {
     const saved = storedKind()
     const demo = isDemo()
-    this.kind = demo ? 'virtual' : saved && saved !== 'virtual' ? saved : SerialTransport.supported() ? 'serial' : BleTransport.supported() ? 'ble' : 'serial'
+    // BLE es el unico modo visible y el modo predeterminado
+    this.kind = demo ? 'virtual' : (saved ?? 'ble')
     this.bridgeUrl = storedBridgeUrl()
     this.device = this.createDevice()
     this.bind()
@@ -206,15 +215,18 @@ class EggManager implements EggDevice {
     this.logCbs.forEach((cb) => cb({ at: Date.now(), dir: 'sys', line: '---' }))
   }
 
-  setKind(kind: TransportKind) {
-    if (kind === this.kind) return
+  setKind(kind: TransportKind, fromDebug = false) {
+    const targetKind = (!fromDebug && (kind === 'serial' || kind === 'bridge')) ? 'ble' : kind
+    if (targetKind === this.kind) return
     if (this.connected) void this.device.disconnect()
     this.unbind()
-    this.kind = kind
+    this.kind = targetKind
     this.device = this.createDevice()
     this.bind()
     try {
-      window.localStorage.setItem(KIND_KEY, kind)
+      if (fromDebug || targetKind === 'ble') {
+        window.localStorage.setItem(KIND_KEY, targetKind)
+      }
     } catch {
       /* private mode */
     }
