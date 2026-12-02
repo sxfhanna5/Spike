@@ -3,6 +3,7 @@ import { ALPHABET } from './game/data'
 import { disconnectedSheet, getUserStorageKey, isPaused, isPlay, loadState, reducer, saveState, signer, type Account, type GameState, type Screen as ScreenName } from './game/engine'
 import { GameContext } from './game/context'
 import { useEggSync } from './egg/useEggSync'
+import { useSfxSync } from './audio/useSfxSync'
 import { IconDefs } from './components/glyphs'
 import { getGeometry } from './game/mapGeometry'
 import { Connect, Loader, Login, Register, Welcome } from './screens/Entry'
@@ -160,6 +161,7 @@ export default function App() {
     : s.screen
   const ctx = useMemo(() => ({ s, dispatch, paused }), [s, paused])
   useEggSync(s, dispatch)
+  useSfxSync(s)
 
   useEffect(() => saveState(s), [s])
 

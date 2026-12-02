@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useGame } from '../game/context'
 import { FULL_RULES, MODULES, MODULE_IDS, STAGES, TOTAL_CASILLAS, type ModuleId } from '../game/data'
 import { stageOf, stageUnlocked, toCSV } from '../game/engine'
@@ -10,6 +10,7 @@ import { Badge, Icon, type IconName } from '../components/glyphs'
 import { EggBox } from '../components/EggBox'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { egg } from '../egg'
+import { sfx, type AudioPrefs } from '../audio/sfx'
 
 function Card({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
@@ -234,6 +235,22 @@ export function Profile() {
   const m = moduleOf(activeCasilla(s.done))
   const [editing, setEditing] = useState(false)
   const [pw, setPw] = useState('')
+  const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() => sfx.getPrefs())
+
+  useEffect(() => sfx.subscribe(() => setAudioPrefs(sfx.getPrefs())), [])
+
+  const toggleAudio = () => {
+    const next = !audioPrefs.enabled
+    sfx.setEnabled(next)
+    if (next) sfx.play('select')
+  }
+
+  const handleVolumeChange = (value: number) => {
+    sfx.setVolume(value)
+    if (value > 0 && !audioPrefs.enabled) {
+      sfx.setEnabled(true)
+    }
+  }
   const debugTimer = useRef<number | null>(null)
   const startDebugPress = () => {
     if (debugTimer.current) window.clearTimeout(debugTimer.current)
@@ -337,6 +354,61 @@ export function Profile() {
                 <Icon name={s.connected ? 'bluetoothOff' : 'bluetooth'} size={18} solid />
                 {s.connected ? 'Desconectar' : 'Conectar'}
               </button>
+            </div>
+          </section>
+
+          <section className="card p-5">
+            <div className="flex items-center gap-3">
+              <span
+                className="grid size-12 shrink-0 place-items-center rounded-full text-white transition-colors"
+                style={{ background: audioPrefs.enabled && audioPrefs.volume > 0 ? '#FF8001' : '#9AA5B1' }}
+              >
+                <Icon name={audioPrefs.enabled && audioPrefs.volume > 0 ? 'volume' : 'volumeOff'} size={24} solid />
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="font-sans text-[14px] leading-4 font-bold text-ink2">Efectos de sonido</p>
+                <p className="font-display text-[20px] leading-7 font-semibold">
+                  {audioPrefs.enabled && audioPrefs.volume > 0 ? 'Activados' : 'Silenciados'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={audioPrefs.enabled && audioPrefs.volume > 0}
+                aria-label={audioPrefs.enabled ? 'Desactivar efectos de sonido' : 'Activar efectos de sonido'}
+                onClick={toggleAudio}
+                className="btn3d inline-flex min-h-12 items-center gap-2 rounded-full px-5 font-display text-[16px] font-semibold cursor-pointer"
+                style={{
+                  '--bg': audioPrefs.enabled && audioPrefs.volume > 0 ? '#FFF4E6' : '#FF8001',
+                  '--edge': audioPrefs.enabled && audioPrefs.volume > 0 ? '#FFD2A8' : '#FF4F1A',
+                  '--fg': audioPrefs.enabled && audioPrefs.volume > 0 ? '#D96500' : '#fff',
+                } as React.CSSProperties}
+              >
+                {audioPrefs.enabled && audioPrefs.volume > 0 ? 'Silenciar' : 'Activar'}
+              </button>
+            </div>
+            <div className={`mt-4 rounded-[20px] bg-[#F6F8FB] px-4 py-3 transition-opacity ${audioPrefs.enabled ? 'opacity-100' : 'opacity-55'}`}>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label htmlFor="spike-sfx-volume" className="font-sans text-[14px] leading-4 font-bold text-ink2">
+                  Volumen
+                </label>
+                <span className="font-sans text-[14px] leading-4 font-extrabold text-ink">
+                  {Math.round(audioPrefs.volume * 100)}%
+                </span>
+              </div>
+              <input
+                id="spike-sfx-volume"
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(audioPrefs.volume * 100)}
+                onChange={(e) => handleVolumeChange(Number(e.target.value) / 100)}
+                onPointerUp={() => { if (audioPrefs.enabled && audioPrefs.volume > 0) sfx.play('select') }}
+                onKeyUp={() => { if (audioPrefs.enabled && audioPrefs.volume > 0) sfx.play('select') }}
+                aria-label="Volumen de efectos de sonido"
+                className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-[#DCE4F0] accent-[#FF8001]"
+              />
             </div>
           </section>
 

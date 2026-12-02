@@ -11,6 +11,7 @@ export type IconName =
   | 'star' | 'pencil' | 'drop' | 'card' | 'book' | 'map' | 'user' | 'cap' | 'arrowRight' | 'arrowLeft' | 'backspace'
   | 'download' | 'turtle' | 'heart' | 'keyboard' | 'refresh' | 'sparkle' | 'flame' | 'info' | 'exit'
   | 'chevronDown' | 'chevronRight' | 'chevronLeft' | 'cloud' | 'trophy' | 'clock' | 'calendar' | 'chart' | 'growth'
+  | 'volume' | 'volumeOff'
 
 const R = { strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const
 
@@ -105,6 +106,18 @@ const PATHS: Record<IconName, (f: string) => ReactNode> = {
   ),
   arrowRight: (f) => <path d="M4.6 12h13.6M12.6 5.8l6.2 6.2-6.2 6.2" {...R} stroke={f} strokeWidth={3.8} />,
   arrowLeft: (f) => <path d="M19.4 12H5.8M11.4 5.8L5.2 12l6.2 6.2" {...R} stroke={f} strokeWidth={3.8} />,
+  volume: (f) => (
+    <>
+      <path d="M4 9.5h3.8L13 5.2v13.6L7.8 14.5H4a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 4 9.5z" fill={f} stroke={f} strokeWidth={1.2} strokeLinejoin="round" />
+      <path d="M16.4 8.6a4.8 4.8 0 0 1 0 6.8M19.1 6.2a8.2 8.2 0 0 1 0 11.6" {...R} stroke={f} strokeWidth={2.4} />
+    </>
+  ),
+  volumeOff: (f) => (
+    <>
+      <path d="M4 9.5h3.8L13 5.2v13.6L7.8 14.5H4a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 4 9.5z" fill={f} stroke={f} strokeWidth={1.2} strokeLinejoin="round" />
+      <path d="M16.2 9.2l5.2 5.6M21.4 9.2l-5.2 5.6" {...R} stroke={f} strokeWidth={2.6} />
+    </>
+  ),
   chevronDown: (f) => <path d="M5.8 9l6.2 6.2L18.2 9" {...R} stroke={f} strokeWidth={4.2} />,
   chevronRight: (f) => <path d="M9 5.8l6.2 6.2L9 18.2" {...R} stroke={f} strokeWidth={4.2} />,
   chevronLeft: (f) => <path d="M15 5.8L8.8 12l6.2 6.2" {...R} stroke={f} strokeWidth={4.2} />,

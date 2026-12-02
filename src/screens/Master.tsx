@@ -9,6 +9,7 @@ import { SkyHills } from '../art/SkyHills'
 import { Avatar, BackArrowButton, Btn, Dock, GameHeader, InstructionStrip, ListoBtn, ModuleBadge, NavBar, PrimaryActionButton, ProgressBar, Screen, Sparkles, Spike, XButton, CountUp, usePausedTimeout } from '../components/ui'
 import { Badge, Icon, Pictogram, hasPictogram } from '../components/glyphs'
 import { ContentBig, GuessScreen, HelpButton, OptionCard } from './Play'
+import { sfx } from '../audio/sfx'
 
 /* ============================== S19 / S20 · Modo maestro ============================== */
 
@@ -386,6 +387,7 @@ export function ChildWriteSlotsBoard() {
       const entered = nextSlots.join('')
       const target = targetLetters.join('')
       if (entered === target) {
+        sfx.play('wordComplete')
         setIsSuccess(true)
         setIsError(false)
         dispatch({ type: 'SET_TYPED', typed: nextSlots as string[] })
@@ -393,9 +395,12 @@ export function ChildWriteSlotsBoard() {
           dispatch({ type: 'CHECK' })
         }, 850)
       } else {
+        sfx.play('wrong')
         setIsError(true)
         setTimeout(() => setIsError(false), 900)
       }
+    } else {
+      sfx.play('dragDrop')
     }
   }
 
@@ -415,6 +420,7 @@ export function ChildWriteSlotsBoard() {
   const handleSlotTap = (index: number) => {
     if (slots[index] !== null) {
       // Remove letter from slot and make it active
+      sfx.play('button')
       const nextSlots = [...slots]
       nextSlots[index] = null
       setSlots(nextSlots)
@@ -438,6 +444,7 @@ export function ChildWriteSlotsBoard() {
       const dy = Math.abs(e.clientY - dragStartRef.current.y)
       if (!dragStartRef.current.moved && (dx > 6 || dy > 6)) {
         dragStartRef.current.moved = true
+        sfx.play('dragPick')
       }
       if (dragStartRef.current.moved) {
         setDragState({
@@ -477,6 +484,7 @@ export function ChildWriteSlotsBoard() {
   }, [slots, activeSlot, targetLetters])
 
   const handleHtmlDragStart = (e: React.DragEvent, letter: string) => {
+    sfx.play('dragPick')
     e.dataTransfer.setData('text/plain', letter)
     e.dataTransfer.effectAllowed = 'copy'
   }
@@ -493,7 +501,7 @@ export function ChildWriteSlotsBoard() {
     <div className="flex flex-col items-center w-full">
       {/* Top target letter slots */}
       <div
-        className={`flex justify-center items-center mb-8 sm:mb-10 w-full ${
+        className={`flex justify-center items-center mb-5 sm:mb-7 w-full ${
           targetLetters.length >= 6 ? 'gap-1.5 sm:gap-2' : targetLetters.length === 5 ? 'gap-2 sm:gap-2.5' : 'gap-2.5 sm:gap-3.5'
         }`}
         aria-label="Casillas de la palabra"
@@ -544,6 +552,20 @@ export function ChildWriteSlotsBoard() {
             </button>
           )
         })}
+      </div>
+
+      {/* Brief feedback message only on word completion or error */}
+      <div className="mb-4 min-h-[26px] flex items-center justify-center" aria-live="polite">
+        {isSuccess && (
+          <span className="pop rounded-full bg-[#369C00] px-4 py-1 font-sans text-[14px] font-extrabold text-white shadow-sm">
+            ¡Excelente! Completaste la palabra
+          </span>
+        )}
+        {isError && (
+          <span className="pop rounded-full bg-white/95 px-4 py-1 font-sans text-[14px] font-extrabold text-[#C44D18] shadow-sm">
+            ¡Casi lo tienes! Inténtalo otra vez
+          </span>
+        )}
       </div>
 
       {/* 4x2 Letter Bank Cards (Figma 659:1467) */}
@@ -767,7 +789,10 @@ export function WriteScreen({ isMasterMode = false }: { isMasterMode?: boolean }
               type="button"
               aria-label="Letra anterior"
               disabled={s.write.letter === 0}
-              onClick={() => dispatch({ type: 'LETTER_STEP', dir: -1 })}
+              onClick={() => {
+                sfx.play('next')
+                dispatch({ type: 'LETTER_STEP', dir: -1 })
+              }}
               className="grid size-11 sm:size-12 place-items-center rounded-full bg-[#E0F2FE] text-[#0284C7] shadow-sm active:scale-95 disabled:opacity-30 cursor-pointer transition-all"
             >
               <Icon name="chevronLeft" size={22} solid color="#0284C7" />
@@ -784,7 +809,10 @@ export function WriteScreen({ isMasterMode = false }: { isMasterMode?: boolean }
               type="button"
               aria-label="Letra siguiente"
               disabled={s.write.letter === letters.length - 1}
-              onClick={() => dispatch({ type: 'LETTER_STEP', dir: 1 })}
+              onClick={() => {
+                sfx.play('next')
+                dispatch({ type: 'LETTER_STEP', dir: 1 })
+              }}
               className="grid size-11 sm:size-12 place-items-center rounded-full bg-[#E0F2FE] text-[#0284C7] shadow-sm active:scale-95 disabled:opacity-30 cursor-pointer transition-all"
             >
               <Icon name="chevronRight" size={22} solid color="#0284C7" />
@@ -901,6 +929,11 @@ export function HatchScreen() {
   const next = Math.min(5, m.stage + 1)
   const [phase, setPhase] = useState<'crack' | 'reveal'>('crack')
   usePausedTimeout(() => setPhase('reveal'), 2800, phase === 'crack', [s.fx.key])
+  useEffect(() => {
+    if (phase === 'reveal') {
+      sfx.play('levelComplete')
+    }
+  }, [phase])
 
   // Master seals obtained in the current completed category
   const levelMasterCount = s.masterSeals && s.masterSeals.length > 0
@@ -986,6 +1019,11 @@ export function HatchScreen() {
             <h1 className="hatch-pop font-display text-[50px] sm:text-[58px] leading-tight font-black text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.22)]">
               {final ? '¡Terminaste todo!' : '¡Eclosionó!'}
             </h1>
+            <p className="mt-1 max-w-[300px] font-sans text-[15px] sm:text-[16px] leading-5 font-bold text-white/95 drop-shadow-[0_1px_3px_rgba(0,0,0,0.18)]">
+              {final
+                ? '¡Completaste los 5 niveles y Spike llegó a ser adulto!'
+                : `¡Completaste ${m.name}! Desbloqueaste la etapa ${stageName}`}
+            </p>
           </div>
 
           {/* Central Area: Dino resting on top of the extended pedestal, with stageName immediately above its head */}

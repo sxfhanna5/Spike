@@ -9,6 +9,7 @@ import { LevelRays } from '../art/LevelRays'
 import { SkyHills } from '../art/SkyHills'
 import { Avatar, Dock, GameHeader, InstructionStrip, LearnedWordBadge, ListoBtn, ModuleBadge, PrimaryActionButton, ProgressBar, RoundChip, Screen, Sparkles, Spike, XButton, usePausedTimeout } from '../components/ui'
 import { Icon, Pictogram, Shape, hasPictogram } from '../components/glyphs'
+import { sfx } from '../audio/sfx'
 
 /* ============================== shared pieces ============================== */
 
@@ -101,7 +102,10 @@ export function HelpButton({ className = '' }: { className?: string }) {
     <button
       type="button"
       disabled={!live}
-      onClick={() => dispatch({ type: 'HELP' })}
+      onClick={() => {
+        sfx.play('select')
+        dispatch({ type: 'HELP' })
+      }}
       aria-label="No entendí"
       className={`mx-auto inline-flex h-[54px] sm:h-[58px] items-center gap-3 rounded-full bg-white pl-2 pr-6 shadow-[0_4px_16px_rgba(74,90,140,0.14)] border border-[#E8ECF4] transition-all active:scale-[0.98] cursor-pointer select-none ${live ? '' : 'opacity-50'} ${className}`}
     >
@@ -677,7 +681,10 @@ export function GuessScreen({ isMasterMode = false }: { isMasterMode?: boolean }
             dim={isMasterMode ? s.teacherSelected !== null && s.teacherSelected !== k : s.selected !== null && s.selected !== k}
             onClick={() => {
               if (isSelected) return
-              if (ctl.colors) dispatch({ type: 'COLOR', index: k })
+              if (ctl.colors) {
+                sfx.play('select')
+                dispatch({ type: 'COLOR', index: k })
+              }
             }}
           />
         ))}
@@ -700,11 +707,22 @@ export function GuessScreen({ isMasterMode = false }: { isMasterMode?: boolean }
 
 /* ============================== ¡Bien! · ¡Casi! ============================== */
 
+const GOOD_MESSAGES = [
+  '¡Muy bien! ¡Lo lograste!',
+  '¡Excelente! Sigues avanzando',
+  '¡Lo lograste! El huevo se calienta',
+] as const
+
 export function GoodScreen() {
   const { s, dispatch } = useGame()
   const c = current(s)
   const learned = s.teacherPhase === 'learned'
   const levelLearnedCount = Math.max(1, (s.learned[s.level] ?? []).length)
+  const subtitle = learned
+    ? '¡Ganaste un sello de maestro por enseñar juntos!'
+    : c.kind === 'write'
+      ? '¡Excelente! Completaste la palabra'
+      : GOOD_MESSAGES[s.casilla % GOOD_MESSAGES.length]
   usePausedTimeout(() => dispatch({ type: 'AUTO_NEXT' }), 2400)
 
   return (
@@ -765,6 +783,9 @@ export function GoodScreen() {
             >
               {learned ? '¡Aprendimos!' : '¡Bien!'}
             </h1>
+            <p className="mt-1.5 px-2 text-center font-sans text-[15px] sm:text-[16px] leading-5 font-bold text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.14)] z-10">
+              {subtitle}
+            </p>
 
             {/* Egg / Character in center with purple spots - enlarged & protagonist */}
             <div className="relative my-3 sm:my-4 flex items-center justify-center z-10">
@@ -836,7 +857,7 @@ export function AlmostScreen() {
             ¡Casi!
           </h1>
           <p className="font-sans font-medium text-white/90 text-[17px] sm:text-[19px] mt-0.5">
-            La seña no se entendió
+            {s.errorKind === 'help' ? '¡Vamos de nuevo! Practiquemos juntos' : '¡Casi lo tienes! Inténtalo otra vez'}
           </p>
         </div>
       </div>

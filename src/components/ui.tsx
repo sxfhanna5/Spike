@@ -3,6 +3,7 @@ import { MODULES, ROUND_INFO, type ModuleId, type Person, type Round } from '../
 import { useGame } from '../game/context'
 import { teacherOf, teacherPicker } from '../game/engine'
 import { Icon, ModuleArt, type IconName } from './glyphs'
+import { sfx } from '../audio/sfx'
 
 /* ============================== buttons ============================== */
 
@@ -32,7 +33,10 @@ export function Btn({ children, onClick, variant = 'primary', icon, disabled, cl
   return (
     <button
       type={type}
-      onClick={onClick}
+      onClick={() => {
+        sfx.play('button')
+        onClick?.()
+      }}
       disabled={disabled}
       aria-label={ariaLabel}
       className={`btn3d inline-flex min-h-[60px] items-center justify-center gap-3 rounded-full px-8 ${full ? 'w-full' : ''} ${className}`}
@@ -62,7 +66,10 @@ export function PrimaryActionButton({
     <button
       type="button"
       aria-label={label}
-      onClick={onClick}
+      onClick={() => {
+        sfx.play('button')
+        onClick?.()
+      }}
       disabled={disabled}
       className={`btn3d mx-auto flex h-[58px] sm:h-[62px] w-full max-w-[280px] sm:max-w-[300px] items-center justify-center gap-3 rounded-full font-bold cursor-pointer select-none ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
       style={{
@@ -607,7 +614,10 @@ export function NavBar() {
             type="button"
             aria-label={t.label}
             aria-current={s.screen === t.id ? 'page' : undefined}
-            onClick={() => dispatch({ type: 'NAV', screen: t.id })}
+            onClick={() => {
+              if (s.screen !== t.id) sfx.play('nav')
+              dispatch({ type: 'NAV', screen: t.id })
+            }}
             className="absolute rounded-full outline-offset-[-6px]"
             style={{ left: t.cx - 95, top: 8, width: 190, height: 196 }}
           />
