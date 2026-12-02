@@ -29,6 +29,15 @@ export function useSfxSync(s: GameState) {
       }
     }
 
+    // 2b. Physical egg option selection feedback (guess & master mode)
+    if (
+      (prev.selected === null && s.selected !== null) ||
+      (prev.teacherSelected === null && s.teacherSelected !== null)
+    ) {
+      sfx.play('select')
+      return
+    }
+
     // 3. Screen-level activity & achievement transitions
     if (prev.screen !== s.screen) {
       if (s.screen === 'good') {

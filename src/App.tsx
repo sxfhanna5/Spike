@@ -348,8 +348,7 @@ export default function App() {
       if (!cur.keyboard) return
       if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return
       const k = e.key.toUpperCase()
-      if (['1', '2', '3'].includes(k)) dispatch({ type: 'COLOR', index: Number(k) - 1, source: 'touch' })
-      else if (k === '4' || k === '?') dispatch({ type: 'HELP', source: 'touch' })
+      if (k === '4' || k === '?') dispatch({ type: 'HELP', source: 'touch' })
       else if (e.key === 'Backspace') dispatch({ type: 'ERASE' })
       else if (ALPHABET.includes(k)) dispatch({ type: 'TYPE', letter: k, source: 'touch' })
     }

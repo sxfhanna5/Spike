@@ -61,22 +61,17 @@ export function OptionBadge({ index, size = 56 }: { index: number; size?: number
   )
 }
 
-export function OptionCard({ index, c, selected, dim, onClick, compact }: { index: number; c: Challenge; selected?: boolean; dim?: boolean; onClick?: () => void; compact?: boolean }) {
+export function OptionCard({ index, c, selected, dim, compact }: { index: number; c: Challenge; selected?: boolean; dim?: boolean; compact?: boolean }) {
   const label = c.options[index]
   const o = OPTION_META[index]
   const h = compact ? 72 : 78
   const hex = COLOR_HEX[label]
   const isLetter = c.kind === 'letter'
   return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        onClick?.()
-      }}
+    <div
       aria-label={`${o.label}: ${label}`}
-      className={`option-in touch-manipulation flex w-full items-center justify-between gap-2.5 sm:gap-3.5 rounded-full pr-5 pl-3 sm:pl-3.5 shadow-[0_4px_16px_rgba(74,90,140,0.12)] border border-[#E8ECF4]/60 transition-all duration-300 ease-[cubic-bezier(.3,1.5,.5,1)] active:scale-[0.98] ${selected ? 'option-pop scale-[1.03] shadow-[0_12px_24px_rgba(0,0,0,.18)]' : ''} ${dim ? 'opacity-40' : ''}`}
+      aria-selected={Boolean(selected)}
+      className={`option-in pointer-events-none select-none flex w-full items-center justify-between gap-2.5 sm:gap-3.5 rounded-full pr-5 pl-3 sm:pl-3.5 shadow-[0_4px_16px_rgba(74,90,140,0.12)] border border-[#E8ECF4]/60 transition-all duration-300 ease-[cubic-bezier(.3,1.5,.5,1)] ${selected ? 'option-pop scale-[1.03] ring-4 ring-white/85 shadow-[0_12px_24px_rgba(0,0,0,.18)]' : ''} ${dim ? 'opacity-40' : ''}`}
       style={{ height: h, background: selected ? o.color : '#fff', animationDelay: selected ? '0ms' : `${index * 55}ms` }}
     >
       <OptionBadge index={index} size={compact ? 50 : 56} />
@@ -89,7 +84,7 @@ export function OptionCard({ index, c, selected, dim, onClick, compact }: { inde
       {c.kind === 'color' && hex && <span className="size-9 rounded-full shrink-0" style={{ background: hex }} aria-hidden />}
       {c.kind === 'number' && <span className="font-sans text-[30px] font-black text-[#4A5A8C] shrink-0">{NUMBER_DIGIT[label]}</span>}
       {c.kind === 'word' && hasPictogram(label) && <span className="shrink-0 flex items-center justify-center"><Pictogram content={label} size={46} /></span>}
-    </button>
+    </div>
   )
 }
 const NUMBER_DIGIT: Record<string, number> = { UNO: 1, DOS: 2, TRES: 3, CUATRO: 4, CINCO: 5, SEIS: 6, SIETE: 7, OCHO: 8, NUEVE: 9, DIEZ: 10 }
@@ -656,14 +651,12 @@ export function SignScreen() {
 export function GuessScreen({ isMasterMode = false }: { isMasterMode?: boolean } = {}) {
   const { s, dispatch } = useGame()
   const c = current(s)
-  const master = teacherOf(s)
-  const picker = teacherPicker(s)
-  const ctl = boxControls(s)
   const two = [c.correct, (c.correct + 1) % 3].sort()
   const optionsToRender = isMasterMode ? two : c.options.map((_, k) => k)
-  const isSelected = isMasterMode ? s.teacherSelected !== null : s.selected !== null
+  const selectedIndex = isMasterMode ? s.teacherSelected : s.selected
+  const isSelected = selectedIndex !== null
 
-  usePausedTimeout(() => dispatch({ type: 'CHECK' }), 850, s.selected !== null, [s.selected])
+  usePausedTimeout(() => dispatch({ type: 'CHECK' }), 850, isSelected, [selectedIndex])
   return (
     <Screen bg="#BCEDFF" className="relative flex h-full w-full flex-col justify-between overflow-hidden select-none">
       {/* Continuous sky gradient */}
@@ -677,15 +670,8 @@ export function GuessScreen({ isMasterMode = false }: { isMasterMode?: boolean }
             key={`${s.casilla}-${k}`}
             index={k}
             c={c}
-            selected={isMasterMode ? s.teacherSelected === k : s.selected === k}
-            dim={isMasterMode ? s.teacherSelected !== null && s.teacherSelected !== k : s.selected !== null && s.selected !== k}
-            onClick={() => {
-              if (isSelected) return
-              if (ctl.colors) {
-                sfx.play('select')
-                dispatch({ type: 'COLOR', index: k })
-              }
-            }}
+            selected={selectedIndex === k}
+            dim={isSelected && selectedIndex !== k}
           />
         ))}
       </div>

@@ -627,12 +627,14 @@ export function reducer(s: GameState, a: Action): GameState {
       return s.intro.kind === 'level' ? { ...s, intro: { kind: 'turn', who: s.facing, arrow: false } } : { ...s, intro: null }
 
     case 'COLOR': {
+      // Multiple-choice options can ONLY be selected through the connected egg device, never by touch/click/keyboard.
+      if (!s.connected || (a.source !== 'physical' && a.source !== 'virtual')) return s
       const ctl = boxControls(s)
       if (!ctl.colors || !ctl.colorIndexes.includes(a.index)) return s
       const ok = a.index === current(s).correct
       if (s.screen === 'master') {
-        const logged = addLog({ ...s, teacherSelected: a.index }, ctl.owner, 'Elige de nuevo', ok ? 'Sí' : 'No', a.source)
-        return ok ? complete(logged, true) : teacherLoop(logged)
+        // Highlight selected option clearly on screen, then CHECK validates it.
+        return addLog({ ...s, teacherSelected: a.index }, ctl.owner, 'Elige de nuevo', ok ? 'Sí' : 'No', a.source)
       }
       // guess: the card lights up and the app checks it a moment later (CHECK).
       return addLog({ ...s, selected: a.index }, ctl.owner, `Elige ${OPTION_META[a.index].label}`, ok ? 'Sí' : 'No', a.source)
@@ -651,6 +653,9 @@ export function reducer(s: GameState, a: Action): GameState {
       const guesser = interpreter(c.round)
       if (s.screen === 'guess' && s.selected !== null) {
         return s.selected === c.correct ? complete(s) : fail(s, guesser, 'wrong')
+      }
+      if (s.screen === 'master' && teacherMode(s) === 'pick' && s.teacherSelected !== null) {
+        return s.teacherSelected === c.correct ? complete(s, true) : teacherLoop(s)
       }
       if (s.screen === 'write' && s.write.stage === 'write' && s.write.typed.length === plainLetters(c.content).length) {
         const ok = s.write.typed.join('') === plainLetters(c.content).join('')
