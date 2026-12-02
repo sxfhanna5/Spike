@@ -573,9 +573,10 @@ function ChallengeScreen({ who }: { who: 'papa' | 'nino' }) {
                     key={videoSrc}
                     ref={videoRef}
                     src={videoSrc}
+                    muted
                     playsInline
                     preload="auto"
-                    aria-label={c.kind === 'number' ? `Seña del número ${c.digit ?? c.content}` : `Seña de la letra ${c.content}`}
+                    aria-label={`Seña de ${c.kind === 'number' ? (c.digit ?? c.content) : c.content}`}
                     className="block size-full object-cover object-center"
                     onPlay={() => setPlaying(true)}
                     onPause={() => setPlaying(false)}

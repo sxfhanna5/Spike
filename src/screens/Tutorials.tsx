@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { useGame } from '../game/context'
-import { OPTION_META } from '../game/data'
+import { OPTION_META, TUTORIAL_VIDEO } from '../game/data'
 import { CloudsBlue } from '../art/CloudsBlue'
 import { CloudsOrange } from '../art/CloudsOrange'
 import { PrimaryActionButton, Screen } from '../components/ui'
@@ -15,12 +15,14 @@ export function TutorialKid() {
   const isInitial = s.tutorialMode === 'initial'
 
   const handlePlayToggle = () => {
-    if (videoRef.current && videoRef.current.src) {
-      if (playing) {
-        videoRef.current.pause()
+    const video = videoRef.current
+    if (video) {
+      if (!video.paused) {
+        video.pause()
         setPlaying(false)
       } else {
-        videoRef.current.play().then(() => setPlaying(true)).catch(() => setPlaying(true))
+        if (video.ended) video.currentTime = 0
+        video.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
       }
     } else {
       setPlaying((prev) => !prev)
@@ -74,22 +76,28 @@ export function TutorialKid() {
             </div>
 
             {/* Video tutorial area */}
-            <div className="relative aspect-square w-full overflow-hidden rounded-[24px] bg-[#EAF1F8] shadow-inner">
+            <div
+              onClick={playing ? handlePlayToggle : undefined}
+              className={`relative aspect-square w-full overflow-hidden rounded-[24px] bg-[#EAF1F8] shadow-inner ${playing ? 'cursor-pointer' : ''}`}
+            >
               <video
                 ref={videoRef}
+                src={TUTORIAL_VIDEO}
                 playsInline
-                className={`size-full object-cover ${playing ? 'block' : 'hidden'}`}
+                preload="metadata"
+                aria-label="Tutorial de señas"
+                className="block size-full object-cover object-center"
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
                 onEnded={() => setPlaying(false)}
-              />
-              <img
-                src="/assets/110ea.png"
-                alt="Tutorial de señas"
-                draggable={false}
-                className={`size-full object-cover ${playing ? 'hidden' : 'block'}`}
               />
 
               {/* Centered Play Button with same styling as circular arrow button */}
-              <div className="absolute inset-0 flex items-center justify-center">
+              <div
+                className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 ${
+                  playing ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={handlePlayToggle}

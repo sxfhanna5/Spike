@@ -73,30 +73,30 @@ const letters = alternate([
 const BASE_URL = (import.meta.env?.BASE_URL ?? '/').replace(/\/?$/, '/')
 
 export const LETTER_VIDEOS: Record<string, string> = {
-  A: `${BASE_URL}assets/letras/A/A.mov`,
-  E: `${BASE_URL}assets/letras/E/E.mov`,
-  I: `${BASE_URL}assets/letras/I/I.mov`,
-  O: `${BASE_URL}assets/letras/O/O.mov`,
-  M: `${BASE_URL}assets/letras/M/M.mov`,
-  P: `${BASE_URL}assets/letras/P/P.mov`,
-  D: `${BASE_URL}assets/letras/D/D.mov`,
-  N: `${BASE_URL}assets/letras/N/N.mov`,
+  A: `${BASE_URL}assets/videos/letras/A.mov`,
+  E: `${BASE_URL}assets/videos/letras/E.mov`,
+  I: `${BASE_URL}assets/videos/letras/I.mov`,
+  O: `${BASE_URL}assets/videos/letras/O.mov`,
+  M: `${BASE_URL}assets/videos/letras/M.mov`,
+  P: `${BASE_URL}assets/videos/letras/P.mov`,
+  D: `${BASE_URL}assets/videos/letras/D.mov`,
+  N: `${BASE_URL}assets/videos/letras/N.mov`,
 }
 
 export const letterVideoFor = (content: string, kind: ContentKind): string | undefined =>
   kind === 'letter' ? LETTER_VIDEOS[content.trim().toUpperCase()] : undefined
 
 export const NUMBER_VIDEOS: Record<number, string> = {
-  0: `${BASE_URL}assets/numeros/0/0.mov`,
-  1: `${BASE_URL}assets/numeros/1/1.mov`,
-  2: `${BASE_URL}assets/numeros/2/2.mov`,
-  3: `${BASE_URL}assets/numeros/3/3.mov`,
-  4: `${BASE_URL}assets/numeros/4/4.mov`,
-  5: `${BASE_URL}assets/numeros/5/5.mov`,
-  6: `${BASE_URL}assets/numeros/6/6.mov`,
-  7: `${BASE_URL}assets/numeros/7/7.mov`,
-  8: `${BASE_URL}assets/numeros/8/8.mov`,
-  9: `${BASE_URL}assets/numeros/9/9.mov`,
+  0: `${BASE_URL}assets/videos/numeros/0.mov`,
+  1: `${BASE_URL}assets/videos/numeros/1.mov`,
+  2: `${BASE_URL}assets/videos/numeros/2.mov`,
+  3: `${BASE_URL}assets/videos/numeros/3.mov`,
+  4: `${BASE_URL}assets/videos/numeros/4.mov`,
+  5: `${BASE_URL}assets/videos/numeros/5.mov`,
+  6: `${BASE_URL}assets/videos/numeros/6.mov`,
+  7: `${BASE_URL}assets/videos/numeros/7.mov`,
+  8: `${BASE_URL}assets/videos/numeros/8.mov`,
+  9: `${BASE_URL}assets/videos/numeros/9.mov`,
 }
 
 const NUMBER_NAME_TO_DIGIT: Record<string, number> = {
@@ -118,8 +118,102 @@ export const numberVideoFor = (content: string, kind: ContentKind, digit?: numbe
   return key !== undefined ? NUMBER_VIDEOS[key] : undefined
 }
 
+export const COLOR_VIDEOS: Record<string, string> = {
+  AMARILLO: `${BASE_URL}assets/videos/colores/amarillo.mov`,
+  AZUL: `${BASE_URL}assets/videos/colores/azul.mov`,
+  BLANCO: `${BASE_URL}assets/videos/colores/blanco.mov`,
+  NEGRO: `${BASE_URL}assets/videos/colores/negro.mov`,
+  ROJO: `${BASE_URL}assets/videos/colores/rojo.mov`,
+  ROSADO: `${BASE_URL}assets/videos/colores/rosado.mov`,
+  VERDE: `${BASE_URL}assets/videos/colores/verde.mov`,
+}
+
+export const colorVideoFor = (content: string, kind: ContentKind): string | undefined =>
+  kind === 'color' ? COLOR_VIDEOS[content.trim().toUpperCase()] : undefined
+
+export const WORD_VIDEOS: Record<string, string> = {
+  ABRAZO: `${BASE_URL}assets/videos/palabras/abrazo.mov`,
+  AYUDA: `${BASE_URL}assets/videos/palabras/ayuda.mov`,
+  BAÑO: `${BASE_URL}assets/videos/palabras/bano.mov`,
+  CANSADO: `${BASE_URL}assets/videos/palabras/cansado.mov`,
+  ENOJADO: `${BASE_URL}assets/videos/palabras/enojado.mov`,
+  FELIZ: `${BASE_URL}assets/videos/palabras/feliz.mov`,
+  GRACIAS: `${BASE_URL}assets/videos/palabras/gracias.mov`,
+  'GRACIAS / PERDÓN': `${BASE_URL}assets/videos/palabras/gracias_perdon.mov`,
+  HAMBRE: `${BASE_URL}assets/videos/palabras/hambre.mov`,
+  JUGAR: `${BASE_URL}assets/videos/palabras/jugar.mov`,
+  MAMÁ: `${BASE_URL}assets/videos/palabras/mama.mov`,
+  MIEDO: `${BASE_URL}assets/videos/palabras/miedo.mov`,
+  PAPÁ: `${BASE_URL}assets/videos/palabras/papa.mov`,
+  PERDÓN: `${BASE_URL}assets/videos/palabras/perdon.mov`,
+  SED: `${BASE_URL}assets/videos/palabras/sed.mov`,
+  SUEÑO: `${BASE_URL}assets/videos/palabras/sueno.mov`,
+  TRISTE: `${BASE_URL}assets/videos/palabras/triste.mov`,
+}
+
+export const wordVideoFor = (content: string, kind: ContentKind): string | undefined =>
+  kind === 'word' ? WORD_VIDEOS[content.trim().toUpperCase()] : undefined
+
+export const WRITE_LETTER_VIDEOS: Record<string, string[]> = {
+  MAMÁ: [
+    `${BASE_URL}assets/videos/deletreos/mama/0_M.mov`,
+    `${BASE_URL}assets/videos/deletreos/mama/1_A.mov`,
+    `${BASE_URL}assets/videos/deletreos/mama/2_M.mov`,
+    `${BASE_URL}assets/videos/deletreos/mama/3_A.mov`,
+  ],
+  PAPÁ: [
+    `${BASE_URL}assets/videos/deletreos/papa/0_P.mov`,
+    `${BASE_URL}assets/videos/deletreos/papa/1_A.mov`,
+    `${BASE_URL}assets/videos/deletreos/papa/2_P.mov`,
+    `${BASE_URL}assets/videos/deletreos/papa/3_A.mov`,
+  ],
+  AYUDA: [
+    `${BASE_URL}assets/videos/deletreos/ayuda/0_A.mov`,
+    `${BASE_URL}assets/videos/deletreos/ayuda/1_Y.mov`,
+    `${BASE_URL}assets/videos/deletreos/ayuda/2_U.mov`,
+    `${BASE_URL}assets/videos/deletreos/ayuda/3_D.mov`,
+    `${BASE_URL}assets/videos/deletreos/ayuda/4_A.mov`,
+  ],
+  AMO: [
+    `${BASE_URL}assets/videos/deletreos/amo/0_A.mov`,
+    `${BASE_URL}assets/videos/deletreos/amo/1_M.mov`,
+    `${BASE_URL}assets/videos/deletreos/amo/2_O.mov`,
+  ],
+  GRACIAS: [
+    `${BASE_URL}assets/videos/deletreos/gracias/0_G.mov`,
+    `${BASE_URL}assets/videos/deletreos/gracias/1_R.mov`,
+    `${BASE_URL}assets/videos/deletreos/gracias/2_A.mov`,
+    `${BASE_URL}assets/videos/deletreos/gracias/3_C.mov`,
+    `${BASE_URL}assets/videos/deletreos/gracias/4_I.mov`,
+    `${BASE_URL}assets/videos/deletreos/gracias/5_A.mov`,
+    `${BASE_URL}assets/videos/deletreos/gracias/6_S.mov`,
+  ],
+  DIME: [
+    `${BASE_URL}assets/videos/deletreos/dime/0_D.mov`,
+    `${BASE_URL}assets/videos/deletreos/dime/1_I.mov`,
+    `${BASE_URL}assets/videos/deletreos/dime/2_M.mov`,
+    `${BASE_URL}assets/videos/deletreos/dime/3_E.mov`,
+  ],
+  HAMBRE: [
+    `${BASE_URL}assets/videos/deletreos/hambre/0_H.mov`,
+    `${BASE_URL}assets/videos/deletreos/hambre/1_A.mov`,
+    `${BASE_URL}assets/videos/deletreos/hambre/2_M.mov`,
+    `${BASE_URL}assets/videos/deletreos/hambre/3_B.mov`,
+    `${BASE_URL}assets/videos/deletreos/hambre/4_R.mov`,
+    `${BASE_URL}assets/videos/deletreos/hambre/5_E.mov`,
+  ],
+}
+
+export const writeLetterVideoFor = (word: string, letterIndex: number): string | undefined =>
+  WRITE_LETTER_VIDEOS[word.trim().toUpperCase()]?.[letterIndex]
+
+export const TUTORIAL_VIDEO = `${BASE_URL}assets/videos/tutorial/tutorial.mov`
+
 export const challengeVideoFor = (c: Pick<ChallengeDef, 'content' | 'kind' | 'digit'>): string | undefined =>
-  letterVideoFor(c.content, c.kind) ?? numberVideoFor(c.content, c.kind, c.digit)
+  letterVideoFor(c.content, c.kind)
+  ?? numberVideoFor(c.content, c.kind, c.digit)
+  ?? colorVideoFor(c.content, c.kind)
+  ?? wordVideoFor(c.content, c.kind)
 
 export const COLOR_HEX: Record<string, string> = {
   ROJO: '#E8453C', AZUL: '#2F80ED', AMARILLO: '#FFC800', VERDE: '#3DB54A', NARANJA: '#FF8A00', MORADO: '#9B51E0', ROSADO: '#FF8FB1',

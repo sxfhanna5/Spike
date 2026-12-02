@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useGame } from '../game/context'
-import { ALPHABET, MODULES, STAGES, challengeVideoFor, plainLetters, type ModuleId, type Person } from '../game/data'
+import { ALPHABET, MODULES, STAGES, challengeVideoFor, plainLetters, writeLetterVideoFor, type ModuleId, type Person } from '../game/data'
 import { boxControls, countTotalLearned, current, interpreter, signer, teacherMode, teacherOf, teacherPicker } from '../game/engine'
 import { CloudsBlue } from '../art/CloudsBlue'
 import { CloudsOrange } from '../art/CloudsOrange'
@@ -146,9 +146,10 @@ export function MasterVideoScreen({
                 key={videoSrc}
                 ref={videoRef}
                 src={videoSrc}
+                muted
                 playsInline
                 preload="auto"
-                aria-label={c.kind === 'number' ? `Seña del número ${c.digit ?? c.content}` : `Seña de la letra ${c.content}`}
+                aria-label={`Seña de ${c.kind === 'number' ? (c.digit ?? c.content) : c.content}`}
                 className="block size-full object-cover object-center"
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
@@ -598,20 +599,27 @@ export function WriteScreen({ isMasterMode = false }: { isMasterMode?: boolean }
   const master = teacherOf(s)
   const picker = teacherPicker(s)
 
-  // Video playback state for stage 'sign'
+  // Video playback state for stage 'sign' (individual letter fragment for spelled-out words)
+  const videoSrc = writeLetterVideoFor(c.content, s.write.letter)
   const [playing, setPlaying] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
 
+  useEffect(() => {
+    setPlaying(false)
+  }, [videoSrc])
+
   const handlePlayToggle = () => {
-    if (videoRef.current && videoRef.current.currentSrc) {
-      if (playing) {
-        videoRef.current.pause()
+    const video = videoRef.current
+    if (video && videoSrc) {
+      if (!video.paused) {
+        video.pause()
         setPlaying(false)
       } else {
-        videoRef.current
+        if (video.ended) video.currentTime = 0
+        video
           .play()
           .then(() => setPlaying(true))
-          .catch(() => setPlaying(true))
+          .catch(() => setPlaying(false))
       }
     } else {
       setPlaying((prev) => !prev)
@@ -702,20 +710,37 @@ export function WriteScreen({ isMasterMode = false }: { isMasterMode?: boolean }
               </div>
 
               {/* Right: Playable Signing Video with rounded corners and play button overlay */}
-              <div className="relative flex-1 aspect-[4/3] rounded-[22px] overflow-hidden bg-[#EAF1F8] shadow-inner flex items-center justify-center">
-                <video
-                  ref={videoRef}
-                  playsInline
-                  className={`size-full object-cover ${playing ? 'block' : 'hidden'}`}
-                  onEnded={() => setPlaying(false)}
-                />
-                <img
-                  src="/assets/110ea.png"
-                  alt="Seña LSC"
-                  draggable={false}
-                  className={`size-full object-cover ${playing ? 'hidden' : 'block'}`}
-                />
-                <div className="absolute inset-0 flex items-center justify-center">
+              <div
+                onClick={videoSrc && playing ? handlePlayToggle : undefined}
+                className={`relative flex-1 aspect-[4/3] rounded-[22px] overflow-hidden bg-[#EAF1F8] shadow-inner flex items-center justify-center ${videoSrc && playing ? 'cursor-pointer' : ''}`}
+              >
+                {videoSrc ? (
+                  <video
+                    key={videoSrc}
+                    ref={videoRef}
+                    src={videoSrc}
+                    muted
+                    playsInline
+                    preload="auto"
+                    aria-label={`Seña de la letra ${letters[s.write.letter] ?? ''}`}
+                    className="block size-full object-cover object-center"
+                    onPlay={() => setPlaying(true)}
+                    onPause={() => setPlaying(false)}
+                    onEnded={() => setPlaying(false)}
+                  />
+                ) : (
+                  <img
+                    src="/assets/110ea.png"
+                    alt="Seña LSC"
+                    draggable={false}
+                    className="block size-full object-cover object-center"
+                  />
+                )}
+                <div
+                  className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 ${
+                    videoSrc && playing ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={handlePlayToggle}
