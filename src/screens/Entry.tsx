@@ -559,7 +559,13 @@ export function Connect() {
             <span className="mr-2 inline-grid size-8 place-items-center align-middle overflow-hidden" {...debugPressProps}>
               <ProfileFace size={32} />
             </span>
-            {userName}
+            {import.meta.env.DEV && s.session && s.account ? (
+              <span onClick={() => dispatch({ type: 'DEV_ENTER_WITHOUT_EGG' })}>
+                {userName}
+              </span>
+            ) : (
+              userName
+            )}
           </span>
         )}
       </div>

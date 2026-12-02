@@ -44,6 +44,8 @@ export interface GameState {
   facing: Person
   intro: Intro | null
   connected: boolean
+  /** Runtime-only developer flag to navigate without physical hardware in DEV builds. Never persisted. */
+  devBypassEgg: boolean
   link: 'idle' | 'searching' | 'error'
   simFail: boolean
   failedOnce: boolean
@@ -92,6 +94,7 @@ export type Action =
   | { type: 'SET_AUTH_ERROR'; error: string | null }
   | { type: 'SET_PASSWORD'; password: string } | { type: 'CLEAR_AUTH_ERROR' }
   | { type: 'CONNECT_START' } | { type: 'CONNECT_FAIL' } | { type: 'EGG_CONNECTION'; connected: boolean } | { type: 'CONNECT_NEXT' }
+  | { type: 'DEV_ENTER_WITHOUT_EGG' }
   | { type: 'OVERLAY'; overlay: Overlay }
   | { type: 'TUTORIAL_START_INITIAL' }
   | { type: 'TUTORIAL_START_STANDALONE'; kind: 'kid' | 'parent'; returnScreen?: Screen }
@@ -138,7 +141,7 @@ export const countTotalLearned = (learned: Partial<Record<ModuleId, string[]>> =
 
 export const initialState = (): GameState => ({
   screen: 'loader', overlay: null, account: null, session: false, authError: null, facing: 'nino', intro: null,
-  connected: false, link: 'idle', simFail: false, failedOnce: false, keyboard: false, tutorialDone: false,
+  connected: false, devBypassEgg: false, link: 'idle', simFail: false, failedOnce: false, keyboard: false, tutorialDone: false,
   done: 0, casilla: 1, selectedCasilla: 1, selectedModule: 1, replaying: false, mapAnim: null, inLevel: false, level: 1,
   queue: buildQueue(1, false), idx: 0, heat: 0, selected: null, errorActor: null, errorKind: 'wrong',
   teacherPhase: 'show', teacherLoops: 0, teacherSelected: null, masterSeals: [], masterCount: 0, taught: { nino: 0, papa: 0 }, playSeconds: 0, days: [], replay: [],
@@ -327,9 +330,13 @@ export const interpreter = (r: Round): Person => ROUND_INFO[r].guesser
 export const signer = (r: Round): Person => ROUND_INFO[r].signer
 export const inApp = (s: GameState) => !ENTRY_SCREENS.includes(s.screen)
 export const isPlay = (s: GameState) => PLAY_SCREENS.includes(s.screen)
+/** Isolated, runtime-only developer bypass (strictly disabled in production builds). */
+export const hasDevEggBypass = (s: GameState) => Boolean(import.meta.env.DEV && s.devBypassEgg && s.session && s.account)
+export const canPlayWithEggOrDev = (s: GameState) => s.connected || hasDevEggBypass(s)
+
 /** Paused = exit sheet open, or the egg is disconnected during an active reto. */
-export const isPaused = (s: GameState) => s.overlay === 'exit' || (!s.connected && isPlay(s))
-export const disconnectedSheet = (s: GameState) => !s.connected && isPlay(s) && s.link !== 'searching'
+export const isPaused = (s: GameState) => s.overlay === 'exit' || (!canPlayWithEggOrDev(s) && isPlay(s))
+export const disconnectedSheet = (s: GameState) => !canPlayWithEggOrDev(s) && isPlay(s) && s.link !== 'searching'
 const uniq = (a: string[], x: string) => (a.includes(x) ? a : [...a, x])
 
 const addLog = (
@@ -376,7 +383,7 @@ const startChallenge = (s: GameState, idx: number): GameState => {
 
 /** Opens one casilla: level card (first reto of a module), then the turn card. */
 export const startReto = (s: GameState, casilla: number, opts: { fixed?: boolean; showLevel?: boolean } = {}): GameState => {
-  if (!s.connected) {
+  if (!canPlayWithEggOrDev(s)) {
     return { ...s, screen: 'connect', overlay: null }
   }
   const m = moduleOf(casilla)
@@ -543,9 +550,12 @@ export function reducer(s: GameState, a: Action): GameState {
     case 'CONNECT_FAIL':
       return s.link === 'searching' ? { ...s, link: 'error', failedOnce: true } : s
     case 'EGG_CONNECTION':
-      return a.connected === s.connected ? s : { ...s, connected: a.connected, link: 'idle' }
+      return a.connected === s.connected ? s : { ...s, connected: a.connected, devBypassEgg: a.connected ? false : s.devBypassEgg, link: 'idle' }
     case 'CONNECT_NEXT':
       return s.screen === 'connect' && s.connected ? afterConnect(s) : s
+    case 'DEV_ENTER_WITHOUT_EGG':
+      if (!import.meta.env.DEV || !s.session || !s.account || s.screen !== 'connect') return s
+      return { ...s, devBypassEgg: true, screen: 'map', overlay: null, link: 'idle', facing: 'nino' }
 
     case 'OVERLAY':
       return { ...s, overlay: a.overlay }

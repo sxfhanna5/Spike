@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useGame } from '../game/context'
-import { COLOR_HEX, MODULES, OPTION_META, ROUND_INFO, ROLE_COLOR, letterVideoFor, type Challenge, type Person, type ModuleId } from '../game/data'
+import { COLOR_HEX, MODULES, OPTION_META, ROUND_INFO, ROLE_COLOR, challengeVideoFor, type Challenge, type Person, type ModuleId } from '../game/data'
 import { boxControls, countTotalLearned, current, interpreter, signer, stageOf, teacherOf, teacherPicker } from '../game/engine'
 import { CloudsBlue } from '../art/CloudsBlue'
 import { CloudsOrange } from '../art/CloudsOrange'
@@ -484,7 +484,7 @@ function ChallengeScreen({ who }: { who: 'papa' | 'nino' }) {
   const { s, dispatch } = useGame()
   const c = current(s)
   const isPapa = who === 'papa'
-  const videoSrc = letterVideoFor(c.content, c.kind)
+  const videoSrc = challengeVideoFor(c)
   const [playing, setPlaying] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -575,7 +575,7 @@ function ChallengeScreen({ who }: { who: 'papa' | 'nino' }) {
                     src={videoSrc}
                     playsInline
                     preload="auto"
-                    aria-label={`Seña de la letra ${c.content}`}
+                    aria-label={c.kind === 'number' ? `Seña del número ${c.digit ?? c.content}` : `Seña de la letra ${c.content}`}
                     className="block size-full object-cover object-center"
                     onPlay={() => setPlaying(true)}
                     onPause={() => setPlaying(false)}

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useGame } from '../game/context'
-import { ALPHABET, MODULES, STAGES, letterVideoFor, plainLetters, type ModuleId, type Person } from '../game/data'
+import { ALPHABET, MODULES, STAGES, challengeVideoFor, plainLetters, type ModuleId, type Person } from '../game/data'
 import { boxControls, countTotalLearned, current, interpreter, signer, teacherMode, teacherOf, teacherPicker } from '../game/engine'
 import { CloudsBlue } from '../art/CloudsBlue'
 import { CloudsOrange } from '../art/CloudsOrange'
@@ -51,7 +51,7 @@ export function MasterVideoScreen({
   const total = m.challenges.length
   const currentIdx = Math.min(total, s.casilla - m.first + 1)
 
-  const videoSrc = letterVideoFor(c.content, c.kind)
+  const videoSrc = challengeVideoFor(c)
   const [playing, setPlaying] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -148,7 +148,7 @@ export function MasterVideoScreen({
                 src={videoSrc}
                 playsInline
                 preload="auto"
-                aria-label={`Seña de la letra ${c.content}`}
+                aria-label={c.kind === 'number' ? `Seña del número ${c.digit ?? c.content}` : `Seña de la letra ${c.content}`}
                 className="block size-full object-cover object-center"
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}

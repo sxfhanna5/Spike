@@ -86,6 +86,41 @@ export const LETTER_VIDEOS: Record<string, string> = {
 export const letterVideoFor = (content: string, kind: ContentKind): string | undefined =>
   kind === 'letter' ? LETTER_VIDEOS[content.trim().toUpperCase()] : undefined
 
+export const NUMBER_VIDEOS: Record<number, string> = {
+  0: `${BASE_URL}assets/numeros/0/0.mov`,
+  1: `${BASE_URL}assets/numeros/1/1.mov`,
+  2: `${BASE_URL}assets/numeros/2/2.mov`,
+  3: `${BASE_URL}assets/numeros/3/3.mov`,
+  4: `${BASE_URL}assets/numeros/4/4.mov`,
+  5: `${BASE_URL}assets/numeros/5/5.mov`,
+  6: `${BASE_URL}assets/numeros/6/6.mov`,
+  7: `${BASE_URL}assets/numeros/7/7.mov`,
+  8: `${BASE_URL}assets/numeros/8/8.mov`,
+  9: `${BASE_URL}assets/numeros/9/9.mov`,
+}
+
+const NUMBER_NAME_TO_DIGIT: Record<string, number> = {
+  CERO: 0,
+  UNO: 1,
+  DOS: 2,
+  TRES: 3,
+  CUATRO: 4,
+  CINCO: 5,
+  SEIS: 6,
+  SIETE: 7,
+  OCHO: 8,
+  NUEVE: 9,
+}
+
+export const numberVideoFor = (content: string, kind: ContentKind, digit?: number): string | undefined => {
+  if (kind !== 'number') return undefined
+  const key = digit !== undefined ? digit : NUMBER_NAME_TO_DIGIT[content.trim().toUpperCase()]
+  return key !== undefined ? NUMBER_VIDEOS[key] : undefined
+}
+
+export const challengeVideoFor = (c: Pick<ChallengeDef, 'content' | 'kind' | 'digit'>): string | undefined =>
+  letterVideoFor(c.content, c.kind) ?? numberVideoFor(c.content, c.kind, c.digit)
+
 export const COLOR_HEX: Record<string, string> = {
   ROJO: '#E8453C', AZUL: '#2F80ED', AMARILLO: '#FFC800', VERDE: '#3DB54A', NARANJA: '#FF8A00', MORADO: '#9B51E0', ROSADO: '#FF8FB1',
 }
