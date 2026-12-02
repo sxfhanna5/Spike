@@ -70,6 +70,22 @@ const letters = alternate([
   C('D', 'letter', 'P', 'N'), C('N', 'letter', 'M', 'D'),
 ])
 
+const BASE_URL = (import.meta.env?.BASE_URL ?? '/').replace(/\/?$/, '/')
+
+export const LETTER_VIDEOS: Record<string, string> = {
+  A: `${BASE_URL}assets/letras/A/A.mov`,
+  E: `${BASE_URL}assets/letras/E/E.mov`,
+  I: `${BASE_URL}assets/letras/I/I.mov`,
+  O: `${BASE_URL}assets/letras/O/O.mov`,
+  M: `${BASE_URL}assets/letras/M/M.mov`,
+  P: `${BASE_URL}assets/letras/P/P.mov`,
+  D: `${BASE_URL}assets/letras/D/D.mov`,
+  N: `${BASE_URL}assets/letras/N/N.mov`,
+}
+
+export const letterVideoFor = (content: string, kind: ContentKind): string | undefined =>
+  kind === 'letter' ? LETTER_VIDEOS[content.trim().toUpperCase()] : undefined
+
 export const COLOR_HEX: Record<string, string> = {
   ROJO: '#E8453C', AZUL: '#2F80ED', AMARILLO: '#FFC800', VERDE: '#3DB54A', NARANJA: '#FF8A00', MORADO: '#9B51E0', ROSADO: '#FF8FB1',
 }

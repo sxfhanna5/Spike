@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useGame } from '../game/context'
-import { COLOR_HEX, MODULES, OPTION_META, ROUND_INFO, ROLE_COLOR, type Challenge, type Person, type ModuleId } from '../game/data'
+import { COLOR_HEX, MODULES, OPTION_META, ROUND_INFO, ROLE_COLOR, letterVideoFor, type Challenge, type Person, type ModuleId } from '../game/data'
 import { boxControls, countTotalLearned, current, interpreter, signer, stageOf, teacherOf, teacherPicker } from '../game/engine'
 import { CloudsBlue } from '../art/CloudsBlue'
 import { CloudsOrange } from '../art/CloudsOrange'
@@ -484,16 +484,23 @@ function ChallengeScreen({ who }: { who: 'papa' | 'nino' }) {
   const { s, dispatch } = useGame()
   const c = current(s)
   const isPapa = who === 'papa'
+  const videoSrc = letterVideoFor(c.content, c.kind)
   const [playing, setPlaying] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
 
+  useEffect(() => {
+    setPlaying(false)
+  }, [videoSrc])
+
   const handlePlayToggle = () => {
-    if (videoRef.current && videoRef.current.src) {
-      if (playing) {
-        videoRef.current.pause()
+    const video = videoRef.current
+    if (video && videoSrc) {
+      if (!video.paused) {
+        video.pause()
         setPlaying(false)
       } else {
-        videoRef.current.play().then(() => setPlaying(true)).catch(() => setPlaying(true))
+        if (video.ended) video.currentTime = 0
+        video.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
       }
     } else {
       setPlaying((prev) => !prev)
@@ -557,20 +564,36 @@ function ChallengeScreen({ who }: { who: 'papa' | 'nino' }) {
           ) : (
             <>
               {/* Media / Video container */}
-              <div className="relative aspect-[4/3] sm:aspect-[1.3] w-full overflow-hidden rounded-[22px] sm:rounded-[24px] bg-[#EAF1F8] shadow-inner">
-                <video
-                  ref={videoRef}
-                  playsInline
-                  className={`size-full object-cover ${playing ? 'block' : 'hidden'}`}
-                  onEnded={() => setPlaying(false)}
-                />
-                <img
-                  src="/assets/110ea.png"
-                  alt="Seña LSC"
-                  draggable={false}
-                  className={`size-full object-cover ${playing ? 'hidden' : 'block'}`}
-                />
-                <div className="absolute inset-0 flex items-center justify-center">
+              <div
+                onClick={videoSrc && playing ? handlePlayToggle : undefined}
+                className={`relative aspect-[4/3] sm:aspect-[1.3] w-full overflow-hidden rounded-[22px] sm:rounded-[24px] bg-[#EAF1F8] shadow-inner ${videoSrc && playing ? 'cursor-pointer' : ''}`}
+              >
+                {videoSrc ? (
+                  <video
+                    key={videoSrc}
+                    ref={videoRef}
+                    src={videoSrc}
+                    playsInline
+                    preload="auto"
+                    aria-label={`Seña de la letra ${c.content}`}
+                    className="block size-full object-cover object-center"
+                    onPlay={() => setPlaying(true)}
+                    onPause={() => setPlaying(false)}
+                    onEnded={() => setPlaying(false)}
+                  />
+                ) : (
+                  <img
+                    src="/assets/110ea.png"
+                    alt="Seña LSC"
+                    draggable={false}
+                    className="block size-full object-cover object-center"
+                  />
+                )}
+                <div
+                  className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 ${
+                    videoSrc && playing ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={handlePlayToggle}
